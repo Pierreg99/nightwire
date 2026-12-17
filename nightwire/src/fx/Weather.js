@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lightningEnvelope, nextLightningGap } from './cine.mjs';
 
 // Rain is drawn as short streaks (line segments) instead of dots: two vertices per drop,
 // tail offset by fall speed and wind, additive so neon and sodium light pick it up.
@@ -49,6 +50,10 @@ export class Weather {
     this.steam2 = this.steam.clone();
     this.steam2.position.set(-8, 0.2, -104);
     game.scene.add(this.steam2);
+    // Lightning (cine.mjs): rarer and weaker on lower tiers via profile.storm.
+    this._elapsed = 0;
+    this._strikeAt = -Infinity;
+    this._lightningT = nextLightningGap(Math.random(), game.qualityProfile?.storm ?? 0);
   }
 
   setDensity(rain, steam) {
@@ -71,12 +76,27 @@ export class Weather {
   }
 
   update(dt) {
+    const profile = this.game.qualityProfile;
     if (this.game.settings.reducedFx) {
       this.pts.visible = false;
       this.steam.visible = this.steam2.visible = false;
+      if (this.game.hemi) this.game.hemi.intensity = profile?.hemi ?? 0.7;
       return;
     }
     this.pts.visible = true;
+    // Double-strike lightning flash on the hemisphere light + rain streaks.
+    // Motion off silences it; the base intensity is always restored.
+    this._elapsed += dt;
+    const storm = this.game.settings.motion ? (profile?.storm ?? 0) : 0;
+    this._lightningT -= dt;
+    if (storm > 0 && this._lightningT <= 0) {
+      this._strikeAt = this._elapsed;
+      this._lightningT = nextLightningGap(Math.random(), storm);
+      this.game.audio?.thunder?.();
+    }
+    const flash = lightningEnvelope(this._elapsed - this._strikeAt) * storm;
+    if (this.game.hemi) this.game.hemi.intensity = (profile?.hemi ?? 0.7) + flash * 1.15;
+    this.pts.material.opacity = 0.32 + flash * 0.35;
     this.steam.visible = this.steam2.visible = true;
     const a = this.geo.attributes.position.array;
     const L = this.streak;

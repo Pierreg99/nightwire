@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from '../core/math.js';
 import { Stance } from './Stance.js';
+import { adsMoveScale } from '../weapons/handling.mjs';
 
 export class FPSController {
   constructor(game) {
@@ -70,7 +71,10 @@ export class FPSController {
     this.wish.addScaledVector(this.forward, -axis.z);
     if (this.wish.lengthSq() > 1) this.wish.normalize();
 
-    const speed = (this.crouch ? 2.15 : this.sprint ? 6.15 : 4.35) * (g.weapons?.def?.moveScale || 1);
+    // Sights up, feet slow down: ADS movement scale is per weapon class.
+    const speed = (this.crouch ? 2.15 : this.sprint ? 6.15 : 4.35)
+      * (g.weapons?.def?.moveScale || 1)
+      * adsMoveScale(g.weapons?.adsBlend || 0, g.weapons?.def);
     const accel = this.onGround ? 14 : 3.2;
     const wishVel = this.wish.clone().multiplyScalar(speed);
     const hv = new THREE.Vector3(this.vel.x, 0, this.vel.z);

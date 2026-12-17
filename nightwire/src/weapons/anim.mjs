@@ -91,3 +91,14 @@ export function damageBearing(player, yaw, src) {
   const right = (dx * rx + dz * rz) / len;
   return Math.round((Math.atan2(right, fwd) * 180) / Math.PI);
 }
+
+/**
+ * Sprint carry pose: amount 0 (ready) → 1 (full sprint, gun low and canted).
+ * WeaponSystem feeds it the sprint state and the sprint-to-fire readiness
+ * (handling.mjs), so the gun visibly comes up as accuracy returns.
+ */
+export function sprintPose(amount) {
+  const a = clamp01(amount);
+  const e = a * a * (3 - 2 * a);
+  return { dip: e * 0.07, pitch: e * 0.38, roll: e * 0.22 };
+}

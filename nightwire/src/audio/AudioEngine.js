@@ -259,6 +259,25 @@ export class AudioEngine {
   melee() { this._blip(70, 0.08, 0.12); }
   hurt() { this._blip(50, 0.2, 0.18); }
   kill() { this._blip(420, 0.05, 0.08); }
+  /** Streak milestone: two rising confirm tones, pitch climbs with the chain. */
+  streak(count = 2) {
+    const base = 520 + Math.min(10, Math.max(0, count - 2)) * 55;
+    this._blip(base, 0.05, 0.09);
+    setTimeout(() => this._blip(base * 1.335, 0.055, 0.14), 85);
+  }
+  /** Distant thunder after a lightning strike: brown noise through a lowpass. */
+  thunder() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const n = this.ctx.createBufferSource();
+    n.buffer = this._noise(1.6, true);
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = 160;
+    const g = this.ctx.createGain();
+    this._env(g, t + 0.25, 0.16, 1.3);
+    n.connect(f).connect(g).connect(this.amb);
+    n.start(t + 0.25);
+  }
   door() { this._blip(100, 0.1, 0.1); }
   ui() { this._blip(620, 0.04, 0.05); }
   horn() { this._blip(220, 0.35, 0.4); }

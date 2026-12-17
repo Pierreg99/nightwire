@@ -2,6 +2,7 @@
  * NIGHTWIRE v2.1 — mode rules (pure, no DOM, no three.js).
  * Everything here is deterministic so src/modes/modes-selftest.mjs can check it under plain node.
  */
+import { streakReward } from './combo.mjs';
 
 export const MODES = [
   {
@@ -130,6 +131,8 @@ export function gradeRun(mode, stats) {
     pts += acc * 10;
   } else if (mode === 'story') pts = (stats.cleared ? 70 : 25) + Math.min(20, (stats.kills || 0) * 2) + acc * 10;
   else pts = Math.min(80, (stats.kills || 0) * 4) + acc * 20;
+  // A chained streak lifts the grade a little in every mode, capped.
+  pts += Math.min(10, Math.max(0, (stats.bestStreak || 0) - 2) * 2);
   if (pts >= 95) return 'S';
   if (pts >= 78) return 'A';
   if (pts >= 60) return 'B';
@@ -159,6 +162,10 @@ export function rewards(mode, stats) {
   // Side contracts (contracts.mjs) pay their bonus on top of the mode reward.
   xp += Math.max(0, stats.contractBonus?.xp || 0);
   credits += Math.max(0, stats.contractBonus?.credits || 0);
+  // Best kill streak of the run pays its own small capped bonus (combo.mjs).
+  const streak = streakReward(stats?.bestStreak);
+  xp += streak.xp;
+  credits += streak.credits;
   return { xp: Math.max(0, Math.round(xp)), credits: Math.max(0, Math.round(credits)) };
 }
 

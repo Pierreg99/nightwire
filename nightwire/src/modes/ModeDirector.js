@@ -3,6 +3,7 @@ import { modeById, waveSpec, scoreKill, waveBonus, CONTRACT, contractMedal, grad
 import { saveProfile, recordRun, levelFor } from './progression.mjs';
 import { WEAPONS } from '../weapons/defs.js';
 import { contractsForMode, evaluateContracts, contractLine } from './contracts.mjs';
+import { createCombo, comboKill, comboExpire, comboReset, comboLine } from './combo.mjs';
 import { unlockPointer } from '../core/Input.js';
 
 // Open ground in the Hafen (checked against collision at runtime, nudged if blocked).
@@ -16,7 +17,7 @@ const CONTRACT_POINTS = [
 ];
 const PICKUP_COLORS = { ammo: 0xffb35a, med: 0x3ee0ff, cache: 0xff2d6a, frag: 0xff6aa0 };
 
-const freshStats = () => ({ kills: 0, headshots: 0, shots: 0, hits: 0, score: 0, wave: 0, reached: 0, time: 0, cleared: false, penalty: 0, downs: 0, targets: 0, found: [], fragKills: 0, meleeKills: 0 });
+const freshStats = () => ({ kills: 0, headshots: 0, shots: 0, hits: 0, score: 0, wave: 0, reached: 0, time: 0, cleared: false, penalty: 0, downs: 0, targets: 0, found: [], fragKills: 0, meleeKills: 0, bestStreak: 0, streakBonus: 0 });
 
 export class ModeDirector {
   constructor(game) {
@@ -26,6 +27,9 @@ export class ModeDirector {
     this.objective = null;
     this.line = '';
     this.stats = freshStats();
+    this.combo = createCombo();
+    this.contracts = [];
+    this._contractLatched = new Set();
     this.damageScale = 1;
     this.pickups = [];
     this.beacons = [];
@@ -45,6 +49,8 @@ export class ModeDirector {
     // Two side contracts ride along with every mode, rotated by run count.
     this.contracts = contractsForMode(this.id, this.profile.runs || 0);
     this._contractsDone = 0;
+    this._contractLatched = new Set();
+    this.combo = createCombo();
     this.active = true;
     this.damageScale = 1;
     document.body.dataset.mode = this.id;
@@ -213,14 +219,18 @@ export class ModeDirector {
     else if (this.id === 'contract') this._updateContract(dt);
     else if (this.id === 'free') this.line = 'KILLS ' + this.stats.kills + ' · ' + formatTime(this.stats.time);
     else this.line = '';
-    const side = contractLine(this.contracts, this.stats);
+    comboExpire(this.combo, this.stats.time);
+    const streak = comboLine(this.combo, this.stats.time);
+    if (streak) this.line = this.line ? this.line + ' · ' + streak : streak;
+    const side = contractLine(this.contracts, this.stats, this._contractLatched);
     if (side) this.line = this.line ? this.line + ' · ' + side : side;
     this._checkContracts();
     this._updatePickups(dt);
   }
 
   _checkContracts() {
-    const { done } = evaluateContracts(this.contracts, this.stats);
+    const { done } = evaluateContracts(this.contracts, this.stats, this._contractLatched);
+    for (const c of done) this._contractLatched.add(c.id);
     if (done.length > (this._contractsDone || 0)) {
       const fresh = done[done.length - 1];
       this._contractsDone = done.length;
@@ -257,13 +267,21 @@ export class ModeDirector {
     if (cause === 'frag') this.stats.fragKills += 1;
     if (cause === 'melee') this.stats.meleeKills += 1;
     if (n.beacon) { g.scene.remove(n.beacon); n.beacon = null; }
+    const key = ARCHETYPES[n.key] ? n.key : (ARCHETYPES[n.type] ? n.type : 'crew');
+    const base = this.id === 'contract' ? 150 + (head ? 50 : 0) : scoreKill(key, head);
+    // Kill-streak combo: chained kills multiply the score (combo.mjs).
+    const combo = comboKill(this.combo, this.stats.time, base);
+    this.stats.bestStreak = this.combo.best;
+    this.stats.streakBonus += combo.bonus;
+    this.stats.score += base + combo.bonus;
+    if (combo.milestone) {
+      g.hud.notify(combo.milestone + ' ×' + combo.streak + ' · ' + combo.multiplier + '× SCORE');
+      g.audio?.streak?.(combo.streak);
+    }
     if (this.id === 'contract') {
-      this.stats.score += 150 + (head ? 50 : 0);
       g.audio?.objective();
       return;
     }
-    const key = ARCHETYPES[n.key] ? n.key : (ARCHETYPES[n.type] ? n.type : 'crew');
-    this.stats.score += scoreKill(key, head);
     if (this.id === 'survival' && n.tag === 'wave') this._rollDrop(n, key);
   }
 
@@ -329,6 +347,7 @@ export class ModeDirector {
 
   onDeath() {
     if (!this.active) return;
+    comboReset(this.combo);
     if (this.id === 'survival') {
       setTimeout(() => this.finish('down'), 700);
     } else if (this.id === 'contract') {
@@ -348,14 +367,15 @@ export class ModeDirector {
     this.stats.cleared = true;
     const res = this._book();
     const el = document.getElementById('end-stats');
-    if (el) el.textContent = 'GRADE ' + res.grade + ' · ' + this.stats.kills + ' KILLS · SIDE ' + res.stats.contractsDone.length + '/' + res.stats.contractsTotal + ' · +' + res.reward.xp + ' XP · +' + res.reward.credits + ' CR' + (res.rec.leveledUp ? ' · LEVEL ' + res.rec.level + '!' : '');
+    if (el) el.textContent = 'GRADE ' + res.grade + ' · ' + this.stats.kills + ' KILLS · SIDE ' + res.stats.contractsDone.length + '/' + res.stats.contractsTotal + ((res.stats.bestStreak || 0) >= 3 ? ' · BEST STREAK ×' + res.stats.bestStreak : '') + ' · +' + res.reward.xp + ' XP · +' + res.reward.credits + ' CR' + (res.rec.leveledUp ? ' · LEVEL ' + res.rec.level + '!' : '');
     this.active = false;
     void kind;
   }
 
   _book() {
     const stats = { ...this.stats };
-    const side = evaluateContracts(this.contracts, stats);
+    stats.bestStreak = Math.max(stats.bestStreak || 0, this.combo?.best || 0);
+    const side = evaluateContracts(this.contracts, stats, this._contractLatched);
     stats.contractBonus = side.bonus;
     stats.contractsDone = side.done.map((c) => c.name);
     stats.contractsTotal = side.total;
@@ -391,6 +411,7 @@ export class ModeDirector {
     if (this.id === 'survival') rows.push(['WAVES CLEARED', s.wave], ['SCORE', s.score.toLocaleString('en-US')]);
     if (this.id === 'contract') rows.push(['TIME', formatTime(s.time)], ['TARGETS', s.kills + ' / ' + CONTRACT.targets], ['PENALTIES', '+' + s.penalty + ' s'], ['MEDAL', medal || '—']);
     rows.push(['KILLS', s.kills], ['HEADSHOTS', s.headshots], ['ACCURACY', Math.round(accuracy(s) * 100) + ' %'], ['TIME ON SHIFT', formatTime(this.id === 'contract' ? this.stats.time : s.time)]);
+    if ((s.bestStreak || 0) >= 2) rows.push(['BEST STREAK', '×' + s.bestStreak + ((s.streakBonus || 0) > 0 ? ' · +' + s.streakBonus + ' SCORE' : '')]);
     if (s.found.length) rows.push(['CACHES FOUND', s.found.map((id) => WEAPONS.find((w) => w.id === id)?.name).join(', ')]);
     if (s.contractsTotal) rows.push(['SIDE CONTRACTS', s.contractsDone.length + ' / ' + s.contractsTotal + (s.contractsDone.length ? ' · ' + s.contractsDone.join(', ') : '')]);
     const lv = levelFor(this.profile.xp);

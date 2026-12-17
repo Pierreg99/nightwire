@@ -51,6 +51,12 @@ export const PROFILES = {
     shadowSoft: 1.1,
     muzzle: 1,
     cinematic: 1,
+    // combo pass: storm/lightning strength, neon breathing, live-particle
+    // cap per pool and damage-vignette strength. Costs fall with the tier.
+    storm: 1,
+    neonPulse: 1,
+    particleCap: 160,
+    hurtPulse: 1,
   },
   high: {
     id: 'high',
@@ -102,6 +108,10 @@ export const PROFILES = {
     shadowSoft: 1.4,
     muzzle: 0.9,
     cinematic: 0.85,
+    storm: 0.8,
+    neonPulse: 0.85,
+    particleCap: 128,
+    hurtPulse: 0.9,
   },
   medium: {
     id: 'medium',
@@ -153,6 +163,10 @@ export const PROFILES = {
     shadowSoft: 2.2,
     muzzle: 0.75,
     cinematic: 0.6,
+    storm: 0.5,
+    neonPulse: 0.6,
+    particleCap: 96,
+    hurtPulse: 0.75,
   },
   mobile: {
     id: 'mobile',
@@ -204,6 +218,10 @@ export const PROFILES = {
     shadowSoft: 2.6,
     muzzle: 0.55,
     cinematic: 0.35,
+    storm: 0.25,
+    neonPulse: 0.4,
+    particleCap: 64,
+    hurtPulse: 0.55,
   },
 };
 
@@ -283,4 +301,23 @@ export function applyLightBudget(game, max) {
     row.l.visible = on;
     row.l.intensity = on && !row.l.userData.off ? row.l.userData.baseIntensity : 0;
   });
+}
+
+/** Tier ladder, best first. */
+export const TIER_ORDER = ['ultra', 'high', 'medium', 'mobile'];
+
+/**
+ * Advisory tier suggestion from a measured average frame time (FORGE lens).
+ * Hysteresis dead zone: only suggests stepping down when frames average
+ * worse than ~38 fps, and stepping up when they average better than ~90 fps,
+ * so a borderline machine is never told to flap between presets. Returns the
+ * suggested profile id, or null when the current tier fits. Advisory only —
+ * the player's explicit quality pick always wins (resolveProfile).
+ */
+export function suggestTier(currentId, avgFrameMs) {
+  const i = TIER_ORDER.indexOf(currentId);
+  if (i < 0 || !Number.isFinite(avgFrameMs) || avgFrameMs <= 0) return null;
+  if (avgFrameMs > 26 && i < TIER_ORDER.length - 1) return TIER_ORDER[i + 1];
+  if (avgFrameMs < 11 && i > 0) return TIER_ORDER[i - 1];
+  return null;
 }

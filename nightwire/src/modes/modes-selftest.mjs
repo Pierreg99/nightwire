@@ -8,7 +8,10 @@ import {
 import { WEAPONS, FRAG, fireLabel } from '../weapons/defs.js';
 import { pullTrigger } from '../weapons/trigger.js';
 import { SIDE_CONTRACTS, contractsForMode, contractProgress, evaluateContracts, contractLine } from './contracts.mjs';
-import { adsStep, reloadPose, recoilPose, raisePose, hitstopSeconds, damageBearing } from '../weapons/anim.mjs';
+import { adsStep, reloadPose, recoilPose, raisePose, hitstopSeconds, damageBearing, sprintPose } from '../weapons/anim.mjs';
+import { createCombo, comboKill, comboExpire, comboReset, comboLine, multiplierFor, labelFor, streakReward, STREAK_WINDOW } from './combo.mjs';
+import { handlingFor, sprintReady, sprintSpreadScale, adsMoveScale, movementSpreadScale, damageAtRange, recoilRecovery, recoverShareFor } from '../weapons/handling.mjs';
+import { flinchFor, suppressStep, aimFactor, fireDelayScale, spreadScale, moveScale } from '../characters/reactions.mjs';
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; void name; };
@@ -204,4 +207,130 @@ ok('shooting animation curves', () => {
   assert.equal(damageBearing({ x: 0, z: 0 }, 0, { x: 0, z: 0 }), null);
 });
 
-console.log('modes + armory + weapons + contracts + anim self-test ok (' + n + ' groups)');
+ok('kill-streak combo', () => {
+  const combo = createCombo();
+  let r = comboKill(combo, 0, 100);
+  assert.equal(r.streak, 1);
+  assert.equal(r.bonus, 0);
+  assert.equal(r.milestone, null);
+  r = comboKill(combo, 2, 100);
+  assert.equal(r.streak, 2);
+  assert.equal(r.multiplier, 1.25);
+  assert.equal(r.bonus, 25);
+  assert.equal(r.milestone, 'DOUBLE TAP');
+  r = comboKill(combo, 4, 100);
+  assert.equal(r.bonus, 50, 'triple wire pays 1.5x');
+  assert.equal(comboExpire(combo, 4 + STREAK_WINDOW), false, 'still alive at the window edge');
+  assert.equal(comboExpire(combo, 4 + STREAK_WINDOW + 0.1), true, 'chain drops after the window');
+  assert.equal(combo.streak, 0);
+  assert.equal(combo.best, 3, 'best survives the drop');
+  assert.equal(comboLine(combo, 20), '');
+  comboKill(combo, 20, 100);
+  comboKill(combo, 21, 100);
+  comboKill(combo, 22, 100);
+  comboKill(combo, 23, 100);
+  r = comboKill(combo, 24, 100);
+  assert.equal(r.streak, 5);
+  assert.equal(r.milestone, 'OVERDRIVE');
+  assert.equal(r.multiplier, 2);
+  assert.ok(comboLine(combo, 24).includes('STREAK ×5'));
+  assert.ok(comboLine(combo, 24).includes('2× SCORE'));
+  comboReset(combo);
+  assert.equal(combo.streak, 0);
+  assert.equal(combo.best, 5, 'death keeps the run record');
+  assert.equal(multiplierFor(1), 1);
+  assert.equal(multiplierFor(12), 3);
+  assert.equal(multiplierFor(99), 3, 'multiplier caps');
+  assert.equal(labelFor(8), 'BLACKOUT RAMPAGE');
+  assert.deepEqual(streakReward(2), { xp: 0, credits: 0 });
+  assert.deepEqual(streakReward(5), { xp: 120, credits: 90 });
+  assert.deepEqual(streakReward(99), { xp: 600, credits: 450 }, 'streak reward caps');
+  // Streak bonus books through rewards and lifts the grade a little.
+  const paid = rewards('free', { kills: 0, time: 0, bestStreak: 5 });
+  assert.deepEqual(paid, { xp: 120, credits: 90 });
+  assert.equal(gradeRun('survival', { wave: 5, shots: 0 }), 'C');
+  assert.equal(gradeRun('survival', { wave: 5, shots: 0, bestStreak: 12 }), 'B');
+});
+
+ok('side contracts: combo kinds', () => {
+  assert.equal(SIDE_CONTRACTS.length, 16, 'eight original + eight combo contracts');
+  const byId = (id) => SIDE_CONTRACTS.find((c) => c.id === id);
+  const deadEye = byId('dead-eye');
+  assert.equal(contractProgress(deadEye, { shots: 29, hits: 29 }).value, 0, 'accuracy needs a real sample');
+  assert.equal(contractProgress(deadEye, { shots: 100, hits: 65 }).done, true);
+  assert.equal(contractProgress(deadEye, { shots: 100, hits: 64 }).done, false);
+  // Latched completions stay completed even if accuracy later dips.
+  const latched = evaluateContracts([deadEye], { shots: 200, hits: 80 }, new Set(['dead-eye']));
+  assert.equal(latched.done.length, 1);
+  assert.equal(contractProgress(byId('wire-streak'), { bestStreak: 5 }).done, true);
+  assert.equal(contractProgress(byId('overdrive'), { bestStreak: 7 }).done, false);
+  assert.equal(contractProgress(byId('score-chaser'), { score: 3000 }).done, true);
+  assert.equal(contractProgress(byId('high-voltage'), { score: 1499 }).done, false);
+  assert.equal(contractProgress(byId('par-breaker'), { cleared: true, time: 220 }).done, true);
+  assert.equal(contractProgress(byId('par-breaker'), { cleared: true, time: 221 }).done, false);
+  assert.equal(contractProgress(byId('par-breaker'), { cleared: false, time: 100 }).done, false);
+  assert.equal(contractProgress(byId('still-standing'), { cleared: true, downs: 0 }).done, true);
+  assert.equal(contractProgress(byId('still-standing'), { cleared: true, downs: 1 }).done, false);
+  assert.deepEqual(contractProgress(byId('long-shift'), { time: 300.5 }), { value: 300, target: 300, done: true });
+  for (const mode of ['story', 'survival', 'contract', 'free']) {
+    const pool = SIDE_CONTRACTS.filter((c) => c.modes.includes(mode));
+    assert.ok(pool.length >= 7, mode + ' pool grew');
+    const pair = contractsForMode(mode, 3);
+    assert.notEqual(pair[0].id, pair[1].id, mode + ' pair is two distinct contracts');
+  }
+});
+
+ok('weapon handling feel', () => {
+  const byId = (id) => WEAPONS.find((w) => w.id === id);
+  const smg = byId('vpr9'); const rifle = byId('rh47'); const pistol = byId('kestrel');
+  const shotgun = byId('haul12'); const dmr = byId('nord6');
+  assert.equal(sprintReady(0, smg), 0, 'gun is down right after the sprint');
+  assert.equal(sprintReady(1, smg), 1, 'fully ready inside a second');
+  assert.ok(sprintReady(0.2, pistol) > sprintReady(0.2, dmr), 'pistol comes up faster than the marksman');
+  assert.ok(handlingFor(dmr).sprintDelay > handlingFor(smg).sprintDelay);
+  assert.equal(sprintSpreadScale(1), 1);
+  assert.ok(Math.abs(sprintSpreadScale(0) - 2.9) < 1e-9);
+  assert.equal(adsMoveScale(0, dmr), 1, 'hip movement is unscaled');
+  assert.equal(adsMoveScale(1, dmr), 0.42);
+  assert.ok(adsMoveScale(1, smg) > adsMoveScale(1, dmr), 'SMG stays mobile in ADS');
+  assert.equal(movementSpreadScale(0, 0, false), 1, 'standing still is the authored baseline');
+  assert.equal(movementSpreadScale(0, 0, true), 0.82, 'crouch steadies');
+  assert.ok(movementSpreadScale(6.15, 0, false) > 1.5, 'sprint hip-fire blooms');
+  assert.ok(movementSpreadScale(6.15, 1, false) < movementSpreadScale(6.15, 0, false), 'ADS steadies movement');
+  assert.equal(damageAtRange(rifle.damage, 10, rifle), rifle.damage, 'full damage up close');
+  assert.ok(Math.abs(damageAtRange(rifle.damage, rifle.range, rifle) - rifle.damage * 0.62) < 1e-9);
+  assert.ok(Math.abs(damageAtRange(shotgun.damage, shotgun.range, shotgun) - shotgun.damage * 0.45) < 1e-9, 'shotgun falls off hard');
+  assert.ok(damageAtRange(dmr.damage, 100, dmr) > damageAtRange(dmr.damage, 160, dmr), 'falloff is monotonic');
+  assert.equal(recoilRecovery(1, 0.016, rifle, 0.05).back, 0, 'no recovery while the trigger is warm');
+  const rec = recoilRecovery(1, 0.016, rifle, 0.2);
+  assert.ok(rec.back > 0 && rec.debt < 1, 'climb drifts back at rest');
+  assert.ok(recoverShareFor(pistol) > recoverShareFor(dmr), 'pistol climb recovers more than marksman');
+  assert.equal(sprintPose(0).dip, 0);
+  assert.ok(sprintPose(1).pitch > 0.3 && sprintPose(1).dip > 0);
+});
+
+ok('enemy reactions', () => {
+  assert.deepEqual(flinchFor({ dmg: 100, type: 'civil' }), { stagger: 0, suppress: 0, interrupt: false });
+  assert.deepEqual(flinchFor({ dmg: 100, type: 'dummy' }), { stagger: 0, suppress: 0, interrupt: false });
+  const light = flinchFor({ dmg: 17, type: 'crew' });
+  assert.equal(light.stagger, 0.1, 'SMG hit flinches');
+  assert.equal(light.interrupt, false);
+  assert.ok(light.suppress > 0.2);
+  const head = flinchFor({ dmg: 43.2, head: true, type: 'crew' });
+  assert.equal(head.stagger, 0.38);
+  assert.equal(head.interrupt, true, 'headshot interrupts the trigger');
+  const heavy = flinchFor({ dmg: 43.2, head: true, type: 'heavy' });
+  assert.ok(heavy.stagger < head.stagger && !heavy.interrupt, 'heavy shrugs it off');
+  assert.equal(flinchFor({ dmg: 100, type: 'crew', cause: 'frag' }).stagger, 0.55);
+  assert.equal(suppressStep(0, 0, 0.5), 0.5);
+  assert.ok(Math.abs(suppressStep(0.5, 1) - 0.28) < 1e-9, 'suppression decays');
+  assert.equal(suppressStep(0.9, 0, 0.5), 1, 'suppression caps');
+  assert.equal(aimFactor(0), 1);
+  assert.ok(Math.abs(aimFactor(1) - 0.45) < 1e-9);
+  assert.equal(fireDelayScale(1), 1.9);
+  assert.equal(spreadScale(1), 2.6);
+  assert.equal(moveScale(0.2, 0), 0, 'staggered is stopped');
+  assert.ok(Math.abs(moveScale(0, 1) - 0.65) < 1e-9);
+});
+
+console.log('modes + armory + weapons + contracts + anim + combo + handling + reactions self-test ok (' + n + ' groups)');

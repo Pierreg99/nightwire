@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { particleBudget, impactCount } from './cine.mjs';
 
 const MUZZLE = {
   pistol: { light: 2.8, flash: 0.15 },
@@ -7,7 +8,9 @@ const MUZZLE = {
   dmr: { light: 4.2, flash: 0.2 },
   shotgun: { light: 5.6, flash: 0.26 },
 };
-const POOL = 96;
+// Pool storage is sized for the ULTRA cap; the live cap per tier
+// (profile.particleCap via cine.particleBudget) bounds how much of it cycles.
+const POOL = 192;
 
 /**
  * Pooled impact particles: one Points draw for sparks (additive), one for flesh mist / grit.
@@ -37,10 +40,11 @@ class ParticlePool {
     scene.add(this.points);
   }
 
-  emit(point, normal, n, speed, life, spread) {
+  emit(point, normal, n, speed, life, spread, cap = POOL) {
+    const limit = Math.min(POOL, Math.max(8, Math.floor(cap) || POOL));
     for (let k = 0; k < n; k++) {
-      const i = this.cursor;
-      this.cursor = (this.cursor + 1) % POOL;
+      const i = this.cursor % limit;
+      this.cursor = (i + 1) % limit;
       const r = (Math.random() - 0.5) * spread;
       const vx = normal.x + (Math.random() - 0.5) * spread;
       const vy = normal.y + Math.random() * 0.8 + r * 0.2;
@@ -50,7 +54,7 @@ class ParticlePool {
       this.vel.set([vx * s, vy * s, vz * s], i * 3);
       this.max[i] = this.life[i] = life * (0.5 + Math.random() * 0.7);
     }
-    this.alive = POOL;
+    this.alive = limit;
     this.points.visible = true;
   }
 
@@ -157,7 +161,8 @@ export class CombatFX {
     vel.y += 1.6;
     this.game.scene.add(m);
     this.casings.push({ mesh: m, vel, t: 0.7 });
-    if (this.casings.length > 18) {
+    const casingCap = Math.max(6, Math.round(particleBudget(this.game.qualityProfile, false) / 9));
+    while (this.casings.length > casingCap) {
       const old = this.casings.shift();
       this.game.scene.remove(old.mesh);
     }
@@ -175,12 +180,12 @@ export class CombatFX {
   /** Hit feedback in the world: sparks + grit on walls, a dark mist on bodies. */
   impact(point, normal, flesh) {
     const g = this.game;
-    let n = g.qualityProfile?.impactParticles ?? 12;
-    if (g.settings.reducedFx) n = Math.ceil(n / 3);
-    if (flesh) this.blood.emit(point, normal, Math.ceil(n * 0.6), 1.6, 0.45, 1.4);
+    const n = impactCount(g.qualityProfile, g.settings.reducedFx);
+    const cap = particleBudget(g.qualityProfile, g.settings.reducedFx);
+    if (flesh) this.blood.emit(point, normal, Math.ceil(n * 0.6), 1.6, 0.45, 1.4, cap);
     else {
-      this.sparks.emit(point, normal, n, 4.2, 0.32, 1.2);
-      this.grit.emit(point, normal, Math.ceil(n * 0.3), 1.2, 0.5, 0.9);
+      this.sparks.emit(point, normal, n, 4.2, 0.32, 1.2, cap);
+      this.grit.emit(point, normal, Math.ceil(n * 0.3), 1.2, 0.5, 0.9, cap);
     }
   }
 

@@ -30,7 +30,7 @@ All art, characters and audio are procedural or made for this project. No licens
 | ⏱️ | **WIRE RUN** · Time trial | 12 targets marked with magenta beams across the Hafen and the Neon-Strip. Clock runs from deploy. Hitting a civilian costs +5 s, going down +15 s. | All 12 targets down | Best time, GOLD ≤ 2:30 · SILVER ≤ 3:40 · BRONZE ≤ 5:20 |
 | 🌃 | **NIGHT SHIFT** · Free roam | No contract: the whole district, vehicles, phone, radio, NPCs and live Heat with every gun you own. | Pause → END SESSION | Most kills |
 
-Every run ends on a results card with grade (S–D, or the medal in WIRE RUN), kills, headshots, accuracy and time, then pays out **XP** (levels) and **credits** (armory). Every run also carries **two side contracts** — optional objectives like VISOR WORK (5 headshots), KNOT TIED (3 frag kills) or CLEAN HANDS (clear with no penalties) — rotated per run, tracked on the HUD line under the objective, and paid as bonus XP/credits on the results card.
+Every run ends on a results card with grade (S–D, or the medal in WIRE RUN), kills, headshots, accuracy, best kill streak and time, then pays out **XP** (levels) and **credits** (armory). Every run also carries **two side contracts** — sixteen optional objectives like VISOR WORK (5 headshots), KNOT TIED (3 frag kills), DEAD EYE (65 % accuracy), WIRE STREAK (best streak ×5) or CLEAN HANDS (clear with no penalties) — rotated per run, tracked on the HUD line under the objective, latched once completed, and paid as bonus XP/credits on the results card.
 
 <table>
 <tr>
@@ -51,6 +51,16 @@ A realism and gun-feel pass on top of 2.1.0 — no new release download yet:
 - **Shooting animation**: exponential recoil kick with pattern roll, staged reload (mag drops, hangs, seats with a tap; support hand follows), weapon-raise on switch, smooth ADS blend driving gun pose, spread and FOV together, muzzle flash and light that fall off together (dimmer for the suppressed HUSH-22), and impact particles that now actually integrate.
 - **Cinematic feedback**: brief hitstop on kills (a touch longer on headshots), kill hitmarker distinct from the hit/headshot markers, directional damage arc, sprint/ADS FOV — all scaled by quality tier and off with motion off / reduced FX.
 - **Side contracts**: two rotating optional objectives per run in every mode (see Game modes), with HUD progress, completion toast and bonus payout on the results card.
+
+## Combo pass (unreleased, on `main` after review)
+
+A gameplay + cinematic pass on top of the cinematic pass — still no new release download and no new captures:
+
+- **Kill-streak combo**: kills chained inside 4.5 s build a streak (DOUBLE TAP → TRIPLE WIRE → QUAD CIRCUIT → OVERDRIVE → BLACKOUT RAMPAGE → NIGHTWIRE) that multiplies kill score up to 3×, rides on the HUD mode line with its countdown, toasts + chimes on each milestone, and pays a capped XP/credit bonus at booking. Death drops the chain; the best streak lands on the results card.
+- **Weapon handling feel**: sprint carries the gun low (no ADS) and accuracy returns on a per-class sprint-to-fire curve; movement blooms hip spread, ADS and crouch steady it; ADS slows movement per weapon class; damage falls off with range per class; recoil-climb recovery share/rate is per class instead of one global value.
+- **Enemy reactions**: light hits flinch, heavy/headshot hits stagger and interrupt the trigger, sustained fire suppresses — aim sags, shots come slower and wider, movement turns cautious. Heavies shrug off what folds a runner; civilians and dummies never stagger.
+- **Quests**: eight new side contracts (16 total) — accuracy, streak, score, fast-clear, no-down and long-shift kinds on the same run stats, latched once completed so a later dip never un-pays a toast.
+- **Graphics/cinematic, tier-gated**: double-strike lightning with distant thunder (rarer/weaker on lower tiers, off with motion off / reduced FX), slow neon breathing, tier-scaled damage vignette, and live-particle pool caps per tier. An advisory tier-suggestion helper (hysteresis dead zone) joins the quality profiles; the player's explicit pick still wins.
 
 ## Arsenal
 
