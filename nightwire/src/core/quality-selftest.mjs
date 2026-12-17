@@ -125,4 +125,16 @@ assert.equal(PROFILES.mobile.dof, false, 'MOBILE must not run DOF');
 assert.equal(PROFILES.mobile.motionBlur, 0, 'MOBILE must not run motion blur');
 assert.equal(PROFILES.mobile.charDetail, 0, 'MOBILE uses light character meshes');
 assert.ok(PROFILES.mobile.dressing < PROFILES.ultra.dressing && PROFILES.mobile.skyline < PROFILES.ultra.skyline);
-console.log('quality + pad + trigger + env + adaptive + immersive + second-pass self-test ok');
+
+// Cinematic realism pass: every tier defines the new fields, strength falls with the tier.
+const CINE = ['wetEnv', 'bgBlur', 'shadowSoft', 'muzzle', 'cinematic'];
+for (const p of Object.values(PROFILES)) for (const k of CINE) assert.ok(p[k] !== undefined, `${p.id}.${k} missing`);
+for (let i = 1; i < order.length; i++) {
+  const a = PROFILES[order[i - 1]];
+  const b = PROFILES[order[i]];
+  assert.ok(b.wetEnv <= a.wetEnv && b.muzzle <= a.muzzle && b.cinematic <= a.cinematic, `${b.id} cinematic strength <= ${a.id}`);
+  assert.ok(b.bgBlur >= a.bgBlur, `${b.id} sky at least as blurred as ${a.id}`);
+}
+assert.ok(PROFILES.ultra.wetEnv > 1, 'ULTRA boosts wet-surface reflections');
+assert.ok(PROFILES.mobile.cinematic < 0.5, 'MOBILE keeps hitstop/shake subtle');
+console.log('quality + pad + trigger + env + adaptive + immersive + second-pass + cinematic self-test ok');

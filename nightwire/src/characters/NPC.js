@@ -151,8 +151,9 @@ export class NPCSystem {
     return best;
   }
 
+  /** Returns 'kill' | 'hit' | null so callers can show kill feedback. */
   hurt(n, dmg, head, cause = 'gun') {
-    if (!n.alive) return;
+    if (!n.alive) return null;
     n.hp -= dmg;
     n.hostile = n.type !== 'civil' && n.type !== 'dummy';
     if (!n.noHeat && (n.type === 'civil' || n.type === 'street')) this.game.heat.add(1);
@@ -168,7 +169,9 @@ export class NPCSystem {
       this.game.audio?.kill();
       this.game.story?.onKill(n);
       this.game.director?.onKill(n, head, cause);
+      return 'kill';
     }
+    return 'hit';
   }
 
   /** Removes an NPC from the scene for good (mode cleanup, dead wave bodies). */

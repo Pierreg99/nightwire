@@ -69,8 +69,8 @@ float nwWetPatch(vec2 xz) { return smoothstep(0.38, 0.82, nwVal(xz * 0.11) * 0.6
 
 export function applyWetProfile(profile, reducedFx) {
   const s = reducedFx ? 0.05 : (profile?.wetNormals ?? 0.35);
-  const coat = reducedFx ? 0.25 : 0.78;
-  const env = reducedFx ? 0.85 : 1.65;
+  const coat = reducedFx ? 0.25 : Math.min(1, 0.78 * (profile?.clearcoatScale ?? 1));
+  const env = reducedFx ? 0.85 : 1.65 * (profile?.wetEnv ?? 1);
   wetMaterials.forEach((m) => {
     m.normalScale.set(s, s);
     m.clearcoat = coat;

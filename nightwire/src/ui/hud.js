@@ -17,6 +17,7 @@ export class HUD {
       sub: document.getElementById('subtitles'),
       feed: document.getElementById('killfeed'),
       hm: document.getElementById('hitmarker'),
+      dmgDir: document.getElementById('dmg-dir'),
       hurt: document.getElementById('hurt'),
       ch: document.getElementById('crosshair'),
       notify: document.getElementById('notify'),
@@ -32,9 +33,19 @@ export class HUD {
     game.bus.on('notify', (m) => this.notify(m));
   }
 
-  hitmarker(head) {
-    this.el.hm.className = head ? 'show head' : 'show';
-    setTimeout(() => { this.el.hm.className = ''; }, 180);
+  hitmarker(head, kill = false) {
+    this.el.hm.className = 'show' + (head ? ' head' : '') + (kill ? ' kill' : '');
+    clearTimeout(this._hmT);
+    this._hmT = setTimeout(() => { this.el.hm.className = ''; }, kill ? 340 : 180);
+  }
+
+  /** Directional damage arc: bearing 0 = ahead, 90 = right, 180 = behind. */
+  damageFrom(bearing) {
+    if (!this.el.dmgDir || bearing == null) return;
+    this.el.dmgDir.style.transform = `rotate(${bearing}deg)`;
+    this.el.dmgDir.classList.add('show');
+    clearTimeout(this._dmgT);
+    this._dmgT = setTimeout(() => this.el.dmgDir.classList.remove('show'), 650);
   }
 
   kill(text) {

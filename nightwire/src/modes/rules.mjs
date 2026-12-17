@@ -156,6 +156,9 @@ export function rewards(mode, stats) {
   } else if (mode === 'free') {
     xp += Math.min(300, Math.floor((stats.time || 0) / 6));
   }
+  // Side contracts (contracts.mjs) pay their bonus on top of the mode reward.
+  xp += Math.max(0, stats.contractBonus?.xp || 0);
+  credits += Math.max(0, stats.contractBonus?.credits || 0);
   return { xp: Math.max(0, Math.round(xp)), credits: Math.max(0, Math.round(credits)) };
 }
 

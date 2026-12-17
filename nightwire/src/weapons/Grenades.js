@@ -105,7 +105,8 @@ export class Grenades {
       g.npcs.hurt(n, dmg, false, 'frag');
       if (!n.alive) kills++;
     }
-    if (hits) g.hud.hitmarker(false);
+    if (hits) g.hud.hitmarker(false, kills > 0);
+    if (kills > 0) g.hitstop?.(false);
     if (dPlayer < FRAG.radius * 0.7) {
       g.health.damage(FRAG.damage * FRAG.selfScale * (1 - dPlayer / (FRAG.radius * 0.7)), null);
     }

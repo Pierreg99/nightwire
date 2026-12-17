@@ -7,6 +7,8 @@ import {
 } from './progression.mjs';
 import { WEAPONS, FRAG, fireLabel } from '../weapons/defs.js';
 import { pullTrigger } from '../weapons/trigger.js';
+import { SIDE_CONTRACTS, contractsForMode, contractProgress, evaluateContracts, contractLine } from './contracts.mjs';
+import { adsStep, reloadPose, recoilPose, raisePose, hitstopSeconds, damageBearing } from '../weapons/anim.mjs';
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; void name; };
@@ -145,4 +147,61 @@ ok('recordRun', () => {
   assert.equal(p.credits, 100);
 });
 
-console.log('modes + armory + weapons self-test ok (' + n + ' groups)');
+ok('side contracts', () => {
+  const ids = new Set(SIDE_CONTRACTS.map((c) => c.id));
+  assert.equal(ids.size, SIDE_CONTRACTS.length, 'unique contract ids');
+  for (const mode of ['story', 'survival', 'contract', 'free']) {
+    const pair = contractsForMode(mode, 0);
+    assert.equal(pair.length, 2, mode + ' gets two side contracts');
+    for (const c of pair) assert.ok(c.modes.includes(mode) && c.target > 0 && c.reward.xp > 0 && c.reward.credits > 0);
+  }
+  assert.notDeepEqual(contractsForMode('survival', 0).map((c) => c.id), contractsForMode('survival', 1).map((c) => c.id), 'rotation changes the pair');
+  const head = SIDE_CONTRACTS.find((c) => c.id === 'visor-work');
+  assert.deepEqual(contractProgress(head, { headshots: 3 }), { value: 3, target: 5, done: false });
+  assert.equal(contractProgress(head, { headshots: 99 }).value, 5, 'progress caps at target');
+  const clean = SIDE_CONTRACTS.find((c) => c.id === 'clean-hands');
+  assert.equal(contractProgress(clean, { cleared: true, penalty: 0 }).done, true);
+  assert.equal(contractProgress(clean, { cleared: true, penalty: 5 }).done, false);
+  assert.equal(contractProgress(clean, { cleared: false, penalty: 0 }).done, false);
+  const wave = SIDE_CONTRACTS.find((c) => c.id === 'hold-the-quay');
+  assert.equal(contractProgress(wave, { reached: 5 }).done, true);
+  const ev = evaluateContracts([head, clean], { headshots: 5, cleared: true, penalty: 0 });
+  assert.equal(ev.done.length, 2);
+  assert.deepEqual(ev.bonus, { xp: head.reward.xp + clean.reward.xp, credits: head.reward.credits + clean.reward.credits });
+  assert.ok(contractLine([head], { headshots: 2 }).includes('2/5'));
+  assert.equal(contractLine([head], { headshots: 5 }), 'SIDE CONTRACTS ✓✓');
+  // Bonus flows through the normal reward booking, never negative.
+  const base = rewards('free', { kills: 1, time: 0 });
+  const withBonus = rewards('free', { kills: 1, time: 0, contractBonus: { xp: 100, credits: 50 } });
+  assert.equal(withBonus.xp, base.xp + 100);
+  assert.equal(withBonus.credits, base.credits + 50);
+});
+
+ok('shooting animation curves', () => {
+  assert.equal(adsStep(0, false, 0.016), 0);
+  let blend = 0;
+  for (let i = 0; i < 60; i++) blend = adsStep(blend, true, 1 / 60);
+  assert.ok(blend > 0.99, 'ADS blend reaches the sights');
+  assert.ok(adsStep(0.5, true, 1 / 60) > 0.5 && adsStep(0.5, false, 1 / 60) < 0.5);
+  const r0 = reloadPose(0); const rMid = reloadPose(0.5); const r1 = reloadPose(1);
+  assert.equal(r0.magDrop, 0);
+  assert.equal(rMid.magDrop, 1, 'mag fully out mid-reload');
+  assert.equal(r1.magDrop, 0, 'mag seated at the end');
+  assert.ok(rMid.gunRoll > 0.3 && r0.gunRoll === 0);
+  assert.equal(reloadPose(0.5).handK, 1);
+  assert.equal(recoilPose(0).pitch, 0);
+  assert.ok(recoilPose(1, 1, 1).pitch < -0.3 && recoilPose(1, -1, 1).roll < 0 && recoilPose(1, 1, 1).roll > 0);
+  assert.ok(raisePose(0).dip > 0 && raisePose(1).dip === 0);
+  assert.equal(hitstopSeconds({ kill: false }), 0);
+  assert.equal(hitstopSeconds({ kill: true, motion: false }), 0);
+  assert.equal(hitstopSeconds({ kill: true, reducedFx: true }), 0);
+  assert.ok(hitstopSeconds({ kill: true, head: true }) > hitstopSeconds({ kill: true }));
+  assert.ok(hitstopSeconds({ kill: true, head: true, scale: 0.35 }) < hitstopSeconds({ kill: true, head: true }));
+  // Damage bearing: yaw 0 looks toward -z.
+  assert.equal(damageBearing({ x: 0, z: 0 }, 0, { x: 0, z: -5 }), 0, 'ahead');
+  assert.equal(damageBearing({ x: 0, z: 0 }, 0, { x: 5, z: 0 }), 90, 'right');
+  assert.equal(Math.abs(damageBearing({ x: 0, z: 0 }, 0, { x: 0, z: 5 })), 180, 'behind');
+  assert.equal(damageBearing({ x: 0, z: 0 }, 0, { x: 0, z: 0 }), null);
+});
+
+console.log('modes + armory + weapons + contracts + anim self-test ok (' + n + ' groups)');

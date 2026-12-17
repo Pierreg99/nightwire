@@ -2,6 +2,25 @@
 
 All notable changes to NIGHTWIRE. Versions follow semver; the Android versionCode is `major*10000 + minor*100 + patch`.
 
+## [Unreleased] — cinematic realism, shooting animation, side contracts
+
+### Added
+- **Side contracts**: every run in every mode carries two optional objectives (VISOR WORK headshots, KNOT TIED frag kills, WIRE KNIFE melee kills, BODY COUNT, HOLD THE QUAY wave 5, CLEAN HANDS no-penalty clear, GHOST SHIFT, COLD OPEN), rotated deterministically by profile run count (`src/modes/contracts.mjs`, pure). Progress rides on the HUD mode line, completion toasts once per contract, and the bonus XP/credits are booked through `rules.rewards` and shown on the results card / story end card.
+- **Kill feedback**: kill hitmarker (amber, longer) distinct from hit/headshot markers, brief hitstop on kills (longer on headshots, quality-scaled, off with motion off / reduced FX), and a directional damage arc showing where the shot came from.
+- **Shooting animation** (`src/weapons/anim.mjs`, pure curves): exponential recoil kick with recoil-pattern roll, staged reload pose (mag drop/hang/seat-tap, gun dip/roll, support-hand timing), weapon-raise after a switch, and a smooth ADS blend driving gun position, spread and FOV together.
+- **Tests**: side-contract selection/progress/bonus and animation-curve assertions in `modes-selftest.mjs`; cinematic profile fields and tier ordering in `quality-selftest.mjs`.
+
+### Changed
+- **Graphics realism, tier-gated**: new profile fields `wetEnv` / `bgBlur` / `shadowSoft` / `muzzle` / `cinematic`. Wet/glossy materials get an extra environment-reflection boost, anisotropy now applies to all texture slots (normal/roughness/metalness/emissive/AO/bump), scene environment intensity and background sharpness follow the preset, shadow radius/normal-bias tuned per tier, wet-asphalt env/clearcoat scale with the tier instead of fixed values.
+- Muzzle flash sprite and point light fall off together and scale with the tier; the suppressed HUSH-22 flashes dimmer and shorter-ranged. Sprint/ADS FOV follows the ADS blend; shot FOV punch and trauma scale with the cinematic factor.
+
+### Fixed
+- Combat impact particle pools (sparks/blood/grit) were emitted on every hit but never updated, so they hung frozen; they now integrate and fade.
+- README now shows the existing `docs/images/phone-menu.jpg` capture (the only screenshot not yet used) with an honest caption; no new screenshots were fabricated for this pass.
+
+### Known limits
+- Unreleased: no version bump, no new downloads, no new screenshots (captures need a built run). Self-tests were extended but this pass was authored without executing the game; verify with `npm test` and a smoke run before release.
+
 ## [2.1.0] — 2026-12-17
 
 ### Added

@@ -45,6 +45,7 @@ import { loadProfile } from '../modes/progression.mjs';
 import { ModeDirector } from '../modes/ModeDirector.js';
 import { Grenades } from '../weapons/Grenades.js';
 import { MainMenu } from '../ui/menu.js';
+import { hitstopSeconds, HITSTOP_SCALE } from '../weapons/anim.mjs';
 
 export class Game {
   constructor() {
@@ -153,6 +154,7 @@ export class Game {
     this.scene.add(this.bodyShadow);
 
     this.titleT = 0;
+    this.hitstopT = 0;
     this._bindUi();
     const onResize = () => this.resize();
     addEventListener('resize', onResize);
@@ -172,6 +174,17 @@ export class Game {
 
   photo(kind, type) {
     return photo(this, kind, type);
+  }
+
+  /** Cinematic hitstop on a kill (headshots a touch longer). Motion/reduced-FX gated. */
+  hitstop(head) {
+    const s = hitstopSeconds({
+      head, kill: true,
+      motion: !!this.settings.motion,
+      reducedFx: !!this.settings.reducedFx,
+      scale: this.qualityProfile?.cinematic ?? 1,
+    });
+    this.hitstopT = Math.max(this.hitstopT || 0, s);
   }
 
   _bindUi() {
@@ -315,7 +328,11 @@ export class Game {
   }
 
   frame() {
-    const dt = this.time.tick();
+    let dt = this.time.tick();
+    if (this.hitstopT > 0 && this.mode === 'play') {
+      this.hitstopT = Math.max(0, this.hitstopT - dt);
+      dt *= HITSTOP_SCALE;
+    }
     updateWet(dt, this.qualityProfile, this.settings.reducedFx);
     this.neon?.update(dt, this.qualityProfile, this.settings.reducedFx);
     this.input.poll(dt);
@@ -404,7 +421,7 @@ export class Game {
       }
       if (!this.player.inVehicle) this.player.update(dt);
       this.vehicles.update(dt);
-      if (!this.player.inVehicle) this.player.applyCamera(this.camera, dt, this.weapons.ads);
+      if (!this.player.inVehicle) this.player.applyCamera(this.camera, dt, this.weapons.adsBlend);
       this.weapons.update(dt);
       this.grenades.update(dt);
       this.npcs.update(dt);

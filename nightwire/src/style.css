@@ -88,7 +88,20 @@ h1 {
 }
 #hitmarker.show { animation: hm 180ms ease-out; }
 #hitmarker.head { border-color: var(--mag); }
+#hitmarker.kill { border-color: #ffb35a; box-shadow: 0 0 14px rgba(255, 140, 40, 0.8); }
+#hitmarker.show.kill { animation: hm-kill 340ms ease-out; }
 @keyframes hm { 50% { opacity: 1; transform: rotate(45deg) scale(1); } }
+@keyframes hm-kill { 35% { opacity: 1; transform: rotate(45deg) scale(1.7); } 100% { opacity: 0; transform: rotate(45deg) scale(1.15); } }
+#dmg-dir {
+  position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; margin: -75px 0 0 -75px;
+  opacity: 0; pointer-events: none; transition: opacity 220ms;
+}
+#dmg-dir i {
+  position: absolute; left: 50%; top: 0; width: 64px; height: 26px; margin-left: -32px;
+  border-top: 4px solid rgba(255, 45, 70, 0.95); border-radius: 50%;
+  filter: drop-shadow(0 0 8px rgba(255, 45, 70, 0.7));
+}
+#dmg-dir.show { opacity: 1; }
 #hurt { position: absolute; inset: 0; background: radial-gradient(transparent 40%, rgba(120,0,20,0.55)); opacity: 0; transition: opacity 180ms; }
 
 .hud-top {
