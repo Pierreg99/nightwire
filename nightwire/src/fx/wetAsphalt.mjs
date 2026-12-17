@@ -39,6 +39,7 @@ export function wetAsphaltMaterial(map) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vWetWorld;
+uniform float uRainAmount; // v2.1 fix: was used below but never declared (shader failed to compile)
 float nwVal(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
   float a = fract(sin(dot(i, vec2(12.9898, 78.233))) * 43758.5453);

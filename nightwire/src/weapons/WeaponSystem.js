@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { WEAPONS, KNIFE } from './defs.js';
+import { applyUpgrades, fragCapacity } from '../modes/progression.mjs';
 import { pullTrigger } from './trigger.js';
 import { makeViewmodel, makeGun, applyViewSkin } from './Viewmodel.js';
 import { LOOK } from '../fx/look.mjs';
@@ -8,8 +9,15 @@ export class WeaponSystem {
   constructor(game) {
     this.game = game;
     this.index = 0;
-    this.def = WEAPONS[0];
-    this.ammo = WEAPONS.map((w) => ({ mag: w.mag, reserve: w.reserve }));
+    // Effective defs: base stats with the armory upgrades from the profile applied.
+    const prof = game.profile;
+    this.defs = WEAPONS.map((w) => applyUpgrades(w, prof?.upgrades?.[w.id]));
+    this.owned = new Set(prof?.owned || WEAPONS.filter((w) => !w.price).map((w) => w.id));
+    this.def = this.defs[0];
+    this.ammo = this.defs.map((w) => ({ mag: w.mag, reserve: w.reserve }));
+    this.fragMax = fragCapacity(prof);
+    this.frags = this.fragMax;
+    this.burstLeft = 0;
     this.cooldown = 0;
     this.reloading = 0;
     this.recoilI = 0;
@@ -30,9 +38,41 @@ export class WeaponSystem {
 
   get mag() { return this.ammo[this.index]; }
 
-  setWeapon(i) {
-    this.index = (i + WEAPONS.length) % WEAPONS.length;
-    this.def = WEAPONS[this.index];
+  /** Re-reads the profile after an armory purchase (menu only, before a run starts). */
+  refresh() {
+    const prof = this.game.profile;
+    this.defs = WEAPONS.map((w) => applyUpgrades(w, prof?.upgrades?.[w.id]));
+    for (const id of prof?.owned || []) this.owned.add(id);
+    this.ammo = this.defs.map((w) => ({ mag: w.mag, reserve: w.reserve }));
+    this.fragMax = fragCapacity(prof);
+    this.frags = this.fragMax;
+    this.def = this.defs[this.index];
+  }
+
+  /** Only owned guns are selectable; dir is the search direction when slot i is locked. */
+  isOwned(i) {
+    return this.owned.has(WEAPONS[i]?.id);
+  }
+
+  grant(id) {
+    const i = WEAPONS.findIndex((w) => w.id === id);
+    if (i < 0) return false;
+    const fresh = !this.owned.has(id);
+    this.owned.add(id);
+    const a = this.ammo[i];
+    a.mag = this.defs[i].mag;
+    a.reserve = Math.max(a.reserve, this.defs[i].reserve);
+    return fresh;
+  }
+
+  setWeapon(i, dir = 1) {
+    const n = WEAPONS.length;
+    let k = ((i % n) + n) % n;
+    for (let s = 0; s < n && !this.isOwned(k); s++) k = (((k + (dir < 0 ? -1 : 1)) % n) + n) % n;
+    if (!this.isOwned(k)) return;
+    this.index = k;
+    this.def = this.defs[this.index];
+    this.burstLeft = 0;
     this.reloading = 0;
     this.recoilI = 0;
     this._held = false;
@@ -46,7 +86,21 @@ export class WeaponSystem {
   }
 
   restock() {
-    WEAPONS.forEach((w, i) => { this.ammo[i].mag = w.mag; this.ammo[i].reserve = w.reserve; });
+    this.defs.forEach((w, i) => { this.ammo[i].mag = w.mag; this.ammo[i].reserve = w.reserve; });
+    this.frags = this.fragMax;
+  }
+
+  /** Wave resupply: tops reserves up by a fraction of the default reserve, never above 2x. */
+  resupply(frac = 0.5) {
+    this.defs.forEach((w, i) => {
+      const a = this.ammo[i];
+      a.reserve = Math.min(w.reserve * 2, a.reserve + Math.ceil(w.reserve * frac));
+    });
+    this.frags = Math.min(this.fragMax, this.frags + 1);
+  }
+
+  addFrags(n) {
+    this.frags = Math.min(this.fragMax + 2, this.frags + n);
   }
 
   update(dt) {
@@ -57,13 +111,21 @@ export class WeaponSystem {
     }
     this.vm.visible = true;
     for (let i = 0; i < WEAPONS.length && i < 9; i++) {
-      if (g.input.pressed(`Digit${i + 1}`)) this.setWeapon(i);
+      if (g.input.pressed(`Digit${i + 1}`)) {
+        if (this.isOwned(i)) this.setWeapon(i);
+        else g.hud.notify(`${WEAPONS[i].name} LOCKED · ARMORY ${WEAPONS[i].price} CR`);
+      }
     }
     if (g.input.weaponStep) {
-      this.setWeapon(this.index + g.input.weaponStep);
+      const step = Math.sign(g.input.weaponStep);
+      this.setWeapon(this.index + step, step);
       g.input.weaponStep = 0;
     }
-    if (g.input.wheel) { this.setWeapon(this.index + Math.sign(g.input.wheel)); g.input.wheel = 0; }
+    if (g.input.wheel) { const step = Math.sign(g.input.wheel); this.setWeapon(this.index + step, step); g.input.wheel = 0; }
+    if ((g.input.pressed('KeyQ') || g.touchFrag) && !g.input.blocked) {
+      g.touchFrag = false;
+      this.throwFrag();
+    }
 
     this.ads = (g.input.ads || g.touchAds || g.input.padAds) && !this.reloading && !g.input.blocked;
     this.cooldown = Math.max(0, this.cooldown - dt);
@@ -100,7 +162,18 @@ export class WeaponSystem {
     }
     const firing = pullTrigger(this.def.mode || 'auto', held, this._held);
     this._held = held;
-    if (firing && this.cooldown <= 0 && this.reloading <= 0) {
+    // Burst: the rising edge arms N shots, they fire at the gun's rpm, then a short gap.
+    if (this.burstLeft > 0 && this.cooldown <= 0 && this.reloading <= 0) {
+      if (this.mag.mag > 0) {
+        this.shoot();
+        this.burstLeft -= 1;
+        if (this.burstLeft <= 0) this.cooldown += this.def.burstGap || 0.25;
+      } else this.burstLeft = 0;
+    } else if (this.def.mode === 'burst' && firing && this.cooldown <= 0 && this.reloading <= 0 && this.mag.mag > 0) {
+      this.burstLeft = (this.def.burst || 3) - 1;
+      this.shoot();
+      if (this.burstLeft <= 0) this.cooldown += this.def.burstGap || 0.25;
+    } else if (firing && this.cooldown <= 0 && this.reloading <= 0) {
       if (this.mag.mag <= 0) {
         if (this.mag.reserve > 0) { this.reloading = this.def.reload; g.audio?.reload(); }
         else g.audio?.dry();
@@ -148,13 +221,20 @@ export class WeaponSystem {
     g.player.yaw += rec[0] * 0.05 * this.def.kick;
     this.kick = 1;
     g.player.fovPunch = 1.6;
-    g.audio?.gun(this.def.type, g.player.pos);
+    g.audio?.gun(this.def.type, g.player.pos, this.def.silent ? 0.28 : 1);
     g.fx.muzzle(g.camera, this.def.type);
     g.player.addTrauma?.(0.08 + this.def.kick * 0.1);
     g.neon?.react(g.player.pos, 0.6 + this.def.kick * 0.4);
     const pellets = this.def.pellets || 1;
-    for (let i = 0; i < pellets; i++) this._pellet();
-    g.heat?.onShot();
+    let hit = false;
+    let head = false;
+    for (let i = 0; i < pellets; i++) {
+      const r = this._pellet();
+      if (r) { hit = true; head = head || r === 'head'; }
+    }
+    g.director?.onShot(hit, head);
+    // Suppressed guns don't raise Heat.
+    if (!this.def.silent) g.heat?.onShot();
   }
 
   _pellet() {
@@ -168,6 +248,7 @@ export class WeaponSystem {
     const npcHit = g.npcs.rayHit(this._origin, this._dir, this.def.range);
     const worldHit = g.world.collision.raycast(this._origin, this._dir, this.def.range);
     let end = this._origin.clone().addScaledVector(this._dir, this.def.range);
+    let result = null;
     if (npcHit && (!worldHit || npcHit.t <= worldHit.t)) {
       end = npcHit.point;
       const head = npcHit.head;
@@ -177,6 +258,7 @@ export class WeaponSystem {
       g.audio?.impact(true, end);
       g.fx.decal(end, npcHit.normal || this._dir.clone().negate(), true);
       g.fx.impact(end, npcHit.normal || this._dir.clone().negate(), true);
+      result = head ? 'head' : 'body';
     } else if (worldHit) {
       end = worldHit.point;
       g.audio?.impact(false, end);
@@ -184,6 +266,17 @@ export class WeaponSystem {
       g.fx.impact(end, worldHit.normal, false);
     }
     g.fx.tracer(this._origin.clone().add(this._dir.clone().multiplyScalar(0.6)), end, LOOK.tracer[this.def.type] || LOOK.tracer.rifle);
+    return result;
+  }
+
+  throwFrag() {
+    const g = this.game;
+    if (this.frags <= 0) { g.hud.notify('NO FRAGS'); g.audio?.dry(); return; }
+    if (!g.grenades) return;
+    this.frags -= 1;
+    g.camera.getWorldDirection(this._dir);
+    g.camera.getWorldPosition(this._origin);
+    g.grenades.throw(this._origin.clone().addScaledVector(this._dir, 0.5), this._dir.clone());
   }
 
   inspect() {

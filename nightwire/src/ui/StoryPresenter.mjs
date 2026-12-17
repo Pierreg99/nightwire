@@ -41,6 +41,15 @@ export class StoryPresenter {
     this.lastZone = this.game.world.zoneAt(this.game.player.pos.z);
   }
 
+  /** v2.1 modes: same letterbox + card, with the mode's own lines. */
+  modeIntro(kicker, title, sub) {
+    this.started = true;
+    this.root.classList.add('bars');
+    this.barsT = 3.2;
+    this._card(kicker, title, sub, 3.6);
+    this.lastZone = this.game.world.zoneAt(this.game.player.pos.z);
+  }
+
   _card(kicker, title, sub, dur) {
     this.card.querySelector('.cine-kicker').textContent = kicker;
     this.card.querySelector('.cine-title').textContent = title;

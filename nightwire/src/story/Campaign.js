@@ -137,5 +137,6 @@ export class Campaign {
       this.objective = 'District is yours. Heat still remembers.';
     };
     this.game.hud.subtitle('KITE', kind === 'boat' ? 'Boat’s clean. Don’t come back loud.' : 'Sleep in 4B. Wardrobe’s yours — Dock-Wear is unlocked.');
+    this.game.director?.onStoryExtract(kind);
   }
 }

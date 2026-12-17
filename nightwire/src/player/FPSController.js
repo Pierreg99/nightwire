@@ -70,7 +70,7 @@ export class FPSController {
     this.wish.addScaledVector(this.forward, -axis.z);
     if (this.wish.lengthSq() > 1) this.wish.normalize();
 
-    const speed = this.crouch ? 2.15 : this.sprint ? 6.15 : 4.35;
+    const speed = (this.crouch ? 2.15 : this.sprint ? 6.15 : 4.35) * (g.weapons?.def?.moveScale || 1);
     const accel = this.onGround ? 14 : 3.2;
     const wishVel = this.wish.clone().multiplyScalar(speed);
     const hv = new THREE.Vector3(this.vel.x, 0, this.vel.z);

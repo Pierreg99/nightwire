@@ -145,6 +145,10 @@ export class TouchControls {
       if (this.game.mode !== 'play') return;
       this.game.input.weaponStep += 1;
     });
+    tap('t-frag', () => {
+      if (this.game.mode !== 'play') return;
+      this.game.touchFrag = true;
+    });
     tap('t-pause', () => {
       if (this.game.mode === 'pause') this.game.pause.close();
       else if (this.game.mode === 'play' || this.game.mode === 'phone') this.game.pause.open();

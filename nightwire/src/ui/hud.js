@@ -1,3 +1,5 @@
+import { fireLabel } from '../weapons/defs.js';
+
 const ZONES = { docks: 'HAFEN', strip: 'NEON-STRIP', hof: 'PLATTENBAU' };
 
 export class HUD {
@@ -19,6 +21,8 @@ export class HUD {
       ch: document.getElementById('crosshair'),
       notify: document.getElementById('notify'),
       compass: document.getElementById('compass'),
+      modeLine: document.getElementById('mode-line'),
+      frag: document.getElementById('w-frag'),
     };
     this.subT = 0;
     this.noteT = 0;
@@ -83,10 +87,12 @@ export class HUD {
     this._set('wname', g.weapons.def.name, (v) => { el.wname.textContent = v; });
     const a = g.weapons.mag;
     this._set('ammo', `${a.mag}/${a.reserve}`, () => { el.wammo.innerHTML = `<b>${a.mag}</b><span> / ${a.reserve}</span>`; });
-    const fire = g.weapons.def.mode === 'semi' ? ((g.weapons.def.pellets || 1) > 1 ? 'PUMP' : 'SEMI') : 'AUTO';
+    const fire = fireLabel(g.weapons.def);
     const stance = g.weapons.ads ? 'ADS' : g.player.crouch ? 'CROUCH' : g.player.sprint ? 'SPRINT' : 'HIP';
     this._set('wmode', `${stance} · ${fire}`, (v) => { el.wmode.textContent = v; });
-    this._set('obj', g.story.objective, (v) => { el.obj.textContent = v; });
+    this._set('obj', g.director?.objective || g.story.objective, (v) => { el.obj.textContent = v; });
+    this._set('modeLine', g.director?.line || '', (v) => { el.modeLine.textContent = v; el.modeLine.classList.toggle('on', !!v); });
+    this._set('frag', g.weapons.frags, (v) => { el.frag.textContent = 'FRAG ' + ('●'.repeat(Math.max(0, v)) || '—'); });
     const zone = g.world.zoneAt(g.player.pos.z);
     this.zone = zone;
     this._set('zone', zone, (z) => {
