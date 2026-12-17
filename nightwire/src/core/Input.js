@@ -10,6 +10,7 @@ const PAD_EDGES = [
   [8, 'GamepadBack'],
   [9, 'GamepadStart'],
   [11, 'KeyV'],
+  [12, 'KeyQ'],
   [14, 'PadPrev'],
   [15, 'PadNext'],
 ];
@@ -113,7 +114,8 @@ export class Input {
     };
     for (const [i, code] of PAD_EDGES) {
       const down = btn(i);
-      const allow = code === 'GamepadStart' || code === 'Space' || !this.blocked;
+      // LB / RB stay live while blocked: they switch modes on the title menu.
+      const allow = code === 'GamepadStart' || code === 'Space' || code === 'PadPrev' || code === 'PadNext' || !this.blocked;
       if (allow && down && !this._gpPrev[i]) {
         if (code === 'PadNext') this.weaponStep += 1;
         else if (code === 'PadPrev') this.weaponStep -= 1;

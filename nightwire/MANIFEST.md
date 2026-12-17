@@ -6,7 +6,7 @@
 |---|---|---|
 | Core boot / scene / loop | DONE | Vite + Three.js WebGL2, ACES, PMREM env, fog |
 | FPS controller | DONE | walk / sprint / crouch / jump, pointer lock, spawn faces crane |
-| Gunplay | DONE | VPR-9, RH-47, Kestrel, knife, recoil, ADS, tracers, decals, casings |
+| Gunplay | DONE | VPR-9, RH-47, Kestrel, HAUL-12, NORD-6 + (2.1) SPLICE-3 burst, BRAKA-60 LMG, HUSH-22 suppressed, knife, recoil, ADS, tracers, decals, casings |
 | Viewmodel + FP arms | DONE | jacket / tattoo / charm follow wardrobe; weighted meshes |
 | Health / stamina | DONE | regen-lite after cover |
 | City slice — Hafen | DONE | crane landmark + cyan key, warehouse 09 (2 aisles + F doors), containers, boat, awning |
@@ -26,6 +26,9 @@
 | Humans + animation + city dressing (2nd pass) | DONE | skinned procedural humans, FP hands, GTAO/DOF/motion blur, dressing — `docs/IMMERSIVE.md` |
 | Immersive layer | DONE | env probe, light shafts, neon flicker, rim/bounce, impact FX, camera feel, ambience, story cards — `docs/IMMERSIVE.md` |
 | Settings / a11y | DONE | mouse + touch look sens, auto-sprint, FOV, HUD, reduced FX, motion, color-assist, colour-vision mode, touch button size, gyro off |
+| Game modes (v2.1) | DONE | menu → COLD CARGO / BLACKOUT / WIRE RUN / NIGHT SHIFT → results → menu — `docs/V2_1_MODES_ARMORY.md` |
+| Armory + profile (v2.1) | DONE | XP levels, credits, SPLICE-3 / BRAKA-60 / HUSH-22 unlocks, 3-tier upgrades, frag carry |
+| KNOT frag (v2.1) | DONE | Q / D-pad up / FRG, bounce, LOS-checked blast |
 | A07 gate | DONE | PASS WITH NOTES (2026-09-17, loop 2) |
 
 ## Current state

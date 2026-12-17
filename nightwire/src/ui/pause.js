@@ -72,6 +72,7 @@ export class PauseMenu {
     chk('set-gyro', 'gyro');
     document.getElementById('btn-resume').onclick = () => this.close();
     document.getElementById('btn-skim').onclick = () => { this.close(); g.skim.open(); };
+    document.getElementById('btn-end').onclick = () => { this.close(); g.director.endSession(); };
   }
 
   open() {

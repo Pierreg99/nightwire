@@ -24,9 +24,21 @@
         <div class="title-inner">
           <div class="title-kicker">NEO-DUISBURG · RHEIN-RUHR NIGHT DISTRICT</div>
           <h1>NIGHTWIRE</h1>
-          <div class="title-sub">COLD CARGO · VERTICAL SLICE</div>
-          <button id="btn-jack" class="btn-jack">CLICK / TAP TO JACK IN</button>
-          <div class="title-hint">WASD · MOUSE · PAD · 1–5 GUNS · F · TAB · F3 · T TOUCH</div>
+          <div class="title-sub">TACTICAL NIGHT-CITY SHOOTER · v2.1</div>
+          <div id="menu">
+            <div class="profile-strip">
+              <b id="prof-level">LVL 1</b>
+              <span class="prof-track"><i id="prof-bar"></i></span>
+              <span id="prof-xp">0 / 250 XP</span>
+              <span id="prof-cr" class="cr">0 CR</span>
+            </div>
+            <div id="mode-cards" role="listbox" aria-label="Game mode"></div>
+            <div class="menu-actions">
+              <button id="btn-jack" class="btn-jack">DEPLOY · COLD CARGO</button>
+              <button id="btn-armory" class="btn-ghost">ARMORY</button>
+            </div>
+          </div>
+          <div class="title-hint">← → MODE · ENTER DEPLOY · U ARMORY · WASD · MOUSE · PAD · 1–8 GUNS · Q FRAG · F · TAB · T TOUCH</div>
         </div>
       </div>
 
@@ -41,6 +53,7 @@
           <div class="obj-wrap">
             <div class="obj-kicker">OBJECTIVE</div>
             <div id="objective">Stand by</div>
+            <div id="mode-line"></div>
           </div>
           <div id="heat" class="heat" aria-label="heat"></div>
           <div id="zone-tag">HAFEN</div>
@@ -64,6 +77,7 @@
             <div id="w-name">VPR-9</div>
             <div id="w-ammo"><b>30</b><span> / 90</span></div>
             <div id="w-mode">HIP</div>
+            <div id="w-frag">FRAG ●●</div>
           </div>
         </div>
       </div>
@@ -130,6 +144,7 @@
           <div class="pause-actions">
             <button id="btn-resume" class="btn-jack sm">RESUME</button>
             <button id="btn-skim" class="btn-ghost">SKIM EDITOR</button>
+            <button id="btn-end" class="btn-ghost">END SESSION</button>
           </div>
           <p class="perf" id="quality-readout">ULTRA</p>
           <p class="perf">` cycles graphics. ULTRA is the ceiling. Drop to HIGH if the frame rate falls. 60 desktop mid · 30+ mobile.</p>
@@ -148,6 +163,7 @@
         <button id="t-veh" class="tbtn">VEH</button>
         <button id="t-phone" class="tbtn phone-t">PH</button>
         <button id="t-gun" class="tbtn">WPN</button>
+        <button id="t-frag" class="tbtn">FRG</button>
         <button id="t-pause" class="tbtn">II</button>
       </div>
 
@@ -161,7 +177,39 @@
           <h1>NIGHTWIRE</h1>
           <div class="title-sub" id="end-vo">COLD CARGO</div>
           <div class="unlock" id="end-unlock">LOADOUT UNLOCK · DOCK-WEAR</div>
-          <button id="btn-again" class="btn-jack">CONTINUE IN DISTRICT</button>
+          <div class="unlock" id="end-stats"></div>
+          <div class="menu-actions">
+            <button id="btn-again" class="btn-jack">CONTINUE IN DISTRICT</button>
+            <button id="btn-end-menu" class="btn-ghost">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="results" class="layer hidden">
+        <div class="res-card">
+          <div class="title-kicker res-kicker">SURVIVAL · BLACKOUT</div>
+          <h2 class="res-head">RUN OVER</h2>
+          <div class="res-grade">B</div>
+          <div class="res-grid"></div>
+          <div class="res-reward"></div>
+          <div class="res-level"></div>
+          <div class="res-bar"><i></i></div>
+          <div class="menu-actions">
+            <button id="btn-res-again" class="btn-jack">PLAY AGAIN</button>
+            <button id="btn-res-menu" class="btn-ghost">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="armory" class="layer hidden">
+        <div class="arm-card">
+          <div class="arm-top">
+            <div><div class="title-kicker">KITE’S LOCKER</div><h2>ARMORY</h2></div>
+            <b id="arm-credits">0 CR</b>
+            <button id="btn-armory-close" class="btn-ghost">CLOSE</button>
+          </div>
+          <p id="arm-note" class="arm-note"></p>
+          <div id="arm-list"></div>
         </div>
       </div>
     </div>

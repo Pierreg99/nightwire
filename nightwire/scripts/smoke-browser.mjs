@@ -1,7 +1,7 @@
 // Headless browser smoke test for the production build (no extra npm dependencies).
 // Serves dist/ on 127.0.0.1, opens it in headless Chrome/Chromium via the DevTools protocol,
 // optionally emulates a phone (--mobile), clicks JACK IN, prints console errors and saves a frame.
-//   node scripts/smoke-browser.mjs [--mobile] [--out /tmp/nightwire-smoke.png] [--wait ms] [--quality mobile] [--phone]
+//   node scripts/smoke-browser.mjs [--mobile] [--out /tmp/nightwire-smoke.png] [--wait ms] [--quality mobile] [--phone] [--mode story|survival|contract|free]
 // Also fails on shader compile errors logged by three.js.
 // Exit 1 on uncaught exceptions, BOOT FAILED, or a missing WebGL2 context.
 import { spawn, spawnSync } from 'node:child_process';
@@ -120,6 +120,8 @@ if (forceQuality) {
   await send('Page.reload', {});
   await sleep(6000);
 }
+const modeId = opt('--mode', '');
+if (modeId) await evalJs(`window.__nightwire.menu.select(${JSON.stringify(modeId)})`);
 await evalJs(`document.getElementById('btn-jack')?.click()`);
 await sleep(waitMs);
 const evalExpr = opt('--eval', '');               // devtools expression, result printed (debugging)
@@ -143,6 +145,9 @@ const state = await evalJs(`JSON.stringify({
   shafts: (window.__nightwire?.shafts || []).filter((m) => m.visible).length,
   neon: window.__nightwire?.neon?.items.length ?? 0,
   probe: !!window.__nightwire?.envProbe?.active,
+  mode: window.__nightwire?.director?.id || '',
+  objective: document.getElementById('objective')?.textContent || '',
+  modeLine: document.getElementById('mode-line')?.textContent || '',
   fps: Math.round(1 / Math.max(1e-3, window.__nightwire?.time?.dt || 1)),
 })`);
 const shot = await send('Page.captureScreenshot', { format: 'png' });

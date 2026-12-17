@@ -14,6 +14,7 @@ const LOOKS = {
   crew: [{ top: 0x1a1e22, pants: 0x16181c, vest: true, accent: 0x3ee0ff, hair: 'buzz' }],
   security: [{ top: 0x1a2430, pants: 0x12181e, vest: true, accent: 0x33404c, hair: 'buzz', helmet: true }],
   street: [{ top: 0x241820, pants: 0x1a1418, hood: true, accent: 0xff2d6a, mask: true }, { top: 0x18181e, pants: 0x14141a, hood: true, accent: 0xff2d6a }],
+  heavy: [{ top: 0x2a1c14, pants: 0x141210, vest: true, accent: 0xffb35a, hair: 'buzz', helmet: true }],
   dummy: [{ top: 0x6a5a40, pants: 0x5a4a38, hair: 'none', skin: 0xc2b280, dummy: true }],
 };
 let seq = 0;
@@ -70,7 +71,7 @@ export class NPCSystem {
       cheap,
     });
     const root = human.root;
-    const scale = (s.type === 'security' ? 1.04 : 0.95) + ((i * 29) % 9) / 100;
+    const scale = (s.type === 'heavy' ? 1.13 : s.type === 'security' ? 1.04 : 0.95) + ((i * 29) % 9) / 100;
     root.scale.setScalar(scale);
     const headBone = human.bones.head;
     if (look.helmet) {
@@ -94,7 +95,7 @@ export class NPCSystem {
       mask.position.set(0, 0.075, 0.02);
       headBone.add(mask);
     }
-    if (s.type === 'crew' || s.type === 'security') {
+    if (s.type === 'crew' || s.type === 'security' || s.type === 'heavy') {
       const gun = boxMesh(0.045, 0.075, 0.32, mat(null, { color: 0x1a1c1e, metalness: 0.6, roughness: 0.35 }));
       gun.position.set(0, -0.085, 0.1);
       gun.rotation.x = Math.PI / 2;
@@ -116,7 +117,10 @@ export class NPCSystem {
     const anim = new HumanAnimator(human, i * 1.7 + 0.3);
     const npc = {
       mesh: root, type: s.type, dummy: !!s.dummy, hostile: !!s.hostile, guard: !!s.guard,
-      wander: !!s.wander, hp: s.dummy ? 40 : s.type === 'crew' ? 70 : 50,
+      wander: !!s.wander, hp: s.hp ?? (s.dummy ? 40 : s.type === 'crew' ? 70 : s.type === 'heavy' ? 280 : 50),
+      // v2.1 mode fields: tag (wave / contract), chase without line of sight, speed and damage multipliers.
+      tag: s.tag || null, key: s.key || s.type, hunt: !!s.hunt, speed: s.speed ?? 2.35, dmg: s.dmg ?? 1,
+      noHeat: !!s.noHeat, deadT: 0, fireDelay: s.fireDelay ?? 1,
       alive: true, state: 'idle', t: Math.random() * 10, aim: 0,
       origin: new THREE.Vector3(s.x, 0, s.z), vel: new THREE.Vector3(),
       yaw: s.yaw || 0, cooldown: 0, head: headBone, human, anim, blob,
@@ -147,11 +151,12 @@ export class NPCSystem {
     return best;
   }
 
-  hurt(n, dmg, head) {
+  hurt(n, dmg, head, cause = 'gun') {
     if (!n.alive) return;
     n.hp -= dmg;
-    n.hostile = n.type !== 'civil';
-    if (n.type === 'civil' || n.type === 'street') this.game.heat.add(1);
+    n.hostile = n.type !== 'civil' && n.type !== 'dummy';
+    if (!n.noHeat && (n.type === 'civil' || n.type === 'street')) this.game.heat.add(1);
+    this.game.director?.onHurt(n, dmg, head);
     const dir = this.game.camera.getWorldDirection(new THREE.Vector3());
     n.anim.hitReact(dir, Math.min(1.6, dmg / 25), head);
     if (n.hp <= 0) {
@@ -162,7 +167,27 @@ export class NPCSystem {
       this.game.hud.kill(`${n.dummy ? 'TARGET' : n.type.toUpperCase()}${head ? '  HS' : ''}`);
       this.game.audio?.kill();
       this.game.story?.onKill(n);
+      this.game.director?.onKill(n, head, cause);
     }
+  }
+
+  /** Removes an NPC from the scene for good (mode cleanup, dead wave bodies). */
+  despawn(n) {
+    this.group.remove(n.mesh, n.blob);
+    n.alive = false;
+    n.gone = true;
+    const i = this.list.indexOf(n);
+    if (i >= 0) this.list.splice(i, 1);
+  }
+
+  removeWhere(fn) {
+    for (const n of [...this.list]) if (fn(n)) this.despawn(n);
+  }
+
+  aliveTagged(tag) {
+    let c = 0;
+    for (const n of this.list) if (n.alive && n.tag === tag) c++;
+    return c;
   }
 
   update(dt) {
@@ -183,6 +208,11 @@ export class NPCSystem {
       n.blob.position.set(n.mesh.position.x, (n.mesh.userData.floorY ?? n.mesh.position.y) + 0.03, n.mesh.position.z);
       if (!n.alive) {
         n.blob.material.opacity = 0.75;
+        // Wave bodies clear after 7 s so long BLACKOUT runs don't pile up skinned meshes.
+        if (n.tag === 'wave') {
+          n.deadT += dt;
+          if (n.deadT > 7) this.despawn(n);
+        }
         continue;
       }
       const toP = player.clone().sub(n.mesh.position);
@@ -206,6 +236,15 @@ export class NPCSystem {
       n.anim.lookTarget = dist < 16 ? eye : null;
 
       const aware = n.hostile || (n.guard && this.game.heat.level >= 1);
+      // Hunters (BLACKOUT waves) close in even without line of sight; collision slides them around cover.
+      if (n.hunt && dist > 6) {
+        const yaw = Math.atan2(toP.x, toP.z);
+        n.yaw = yaw;
+        n.mesh.position.x += Math.sin(yaw) * dt * n.speed;
+        n.mesh.position.z += Math.cos(yaw) * dt * n.speed;
+        n.mesh.position.y = this.game.world.collision.floorY(n.mesh.position.x, n.mesh.position.z, n.mesh.position.y + 1);
+        this.game.world.collision.resolve(n.mesh.position, 0.28, 1.6, 0.35);
+      }
       let aiming = false;
       if (aware && dist < 42) {
         const dir = eye.clone().sub(n.mesh.position.clone().add(new THREE.Vector3(0, 1.5, 0))).normalize();
@@ -215,15 +254,15 @@ export class NPCSystem {
         if (!blocked) {
           aiming = n.type !== 'civil' && n.type !== 'dummy';
           n.yaw = Math.atan2(toP.x, toP.z);
-          if (n.hostile && dist > 7.5) {
-            n.mesh.position.x += Math.sin(n.yaw) * dt * 2.35;
-            n.mesh.position.z += Math.cos(n.yaw) * dt * 2.35;
+          if (n.hostile && !n.hunt && dist > 7.5) {
+            n.mesh.position.x += Math.sin(n.yaw) * dt * n.speed;
+            n.mesh.position.z += Math.cos(n.yaw) * dt * n.speed;
             n.mesh.position.y = this.game.world.collision.floorY(n.mesh.position.x, n.mesh.position.z, n.mesh.position.y + 1);
             this.game.world.collision.resolve(n.mesh.position, 0.28, 1.6, 0.35);
           }
           n.cooldown -= dt;
           if (n.cooldown <= 0 && dist < 28 && n.type !== 'dummy') {
-            n.cooldown = 0.45 + Math.random() * 0.35;
+            n.cooldown = (0.45 + Math.random() * 0.35) * (n.fireDelay || 1);
             this._shootAt(n, eye);
           }
         }
@@ -237,6 +276,7 @@ export class NPCSystem {
   }
 
   _shootAt(n, eye) {
+    if (this.game.mode !== 'play') return;
     const origin = n.mesh.position.clone().add(new THREE.Vector3(0, 1.5, 0));
     const dir = eye.clone().sub(origin);
     dir.x += (Math.random() - 0.5) * 0.12;
@@ -247,7 +287,7 @@ export class NPCSystem {
     const p = this.game.player.eyePos;
     const miss = origin.clone().addScaledVector(dir, origin.distanceTo(p));
     if (miss.distanceTo(p) < 0.55) {
-      this.game.health.damage(11 + Math.random() * 8, n);
+      this.game.health.damage((11 + Math.random() * 8) * (n.dmg || 1) * (this.game.director?.damageScale ?? 1), n);
     }
   }
 }

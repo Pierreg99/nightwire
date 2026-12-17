@@ -2,6 +2,7 @@ export const WEAPONS = [
   {
     id: 'vpr9',
     name: 'VPR-9',
+    label: 'SMG',
     type: 'smg',
     rpm: 820,
     damage: 17,
@@ -23,6 +24,7 @@ export const WEAPONS = [
   {
     id: 'rh47',
     name: 'RH-47',
+    label: 'ASSAULT RIFLE',
     type: 'rifle',
     rpm: 620,
     damage: 24,
@@ -44,6 +46,7 @@ export const WEAPONS = [
   {
     id: 'kestrel',
     name: 'KESTREL',
+    label: 'SIDEARM',
     type: 'pistol',
     rpm: 280,
     damage: 34,
@@ -62,6 +65,7 @@ export const WEAPONS = [
   {
     id: 'haul12',
     name: 'HAUL-12',
+    label: 'SHOTGUN',
     type: 'shotgun',
     mode: 'semi',
     pellets: 8,
@@ -81,6 +85,7 @@ export const WEAPONS = [
   {
     id: 'nord6',
     name: 'NORD-6',
+    label: 'MARKSMAN',
     type: 'dmr',
     mode: 'semi',
     rpm: 200,
@@ -96,6 +101,84 @@ export const WEAPONS = [
     recoil: [[0.0, 0.2], [0.02, 0.16], [-0.02, 0.14]],
     color: 0x1c2420,
   },
+  // v2.1 armory: bought with credits in the menu, or found as a weapon cache in BLACKOUT.
+  {
+    id: 'splice3',
+    name: 'SPLICE-3',
+    label: 'BURST RIFLE',
+    type: 'rifle',
+    mode: 'burst',
+    burst: 3,
+    burstGap: 0.26,
+    price: 1200,
+    rpm: 900,
+    damage: 27,
+    mag: 24,
+    reserve: 96,
+    reload: 1.8,
+    spreadHip: 0.026,
+    spreadAds: 0.004,
+    range: 120,
+    adsFov: 48,
+    kick: 0.6,
+    recoil: [[0.0, 0.12], [0.02, 0.1], [-0.02, 0.09]],
+    color: 0x20262e,
+  },
+  {
+    id: 'braka60',
+    name: 'BRAKA-60',
+    label: 'LIGHT MACHINE GUN',
+    type: 'rifle',
+    mode: 'auto',
+    price: 2200,
+    rpm: 700,
+    damage: 22,
+    mag: 75,
+    reserve: 150,
+    reload: 3.4,
+    spreadHip: 0.05,
+    spreadAds: 0.012,
+    range: 100,
+    adsFov: 52,
+    kick: 0.66,
+    moveScale: 0.86,
+    recoil: [
+      [0.03, 0.12], [-0.04, 0.12], [0.05, 0.11], [-0.03, 0.1],
+      [0.04, 0.1], [-0.05, 0.09], [0.02, 0.09], [-0.02, 0.08],
+    ],
+    color: 0x2e2a20,
+  },
+  {
+    id: 'hush22',
+    name: 'HUSH-22',
+    label: 'SUPPRESSED PISTOL',
+    type: 'pistol',
+    mode: 'semi',
+    silent: true,
+    price: 800,
+    rpm: 360,
+    damage: 29,
+    mag: 15,
+    reserve: 60,
+    reload: 1.15,
+    spreadHip: 0.02,
+    spreadAds: 0.004,
+    range: 55,
+    adsFov: 60,
+    kick: 0.6,
+    recoil: [[0.01, 0.14], [-0.01, 0.12], [0.02, 0.1]],
+    color: 0x14181c,
+  },
 ];
 
 export const KNIFE = { id: 'knife', name: 'WIRE KNIFE', damage: 55, range: 1.85, time: 0.42 };
+
+/** KNOT frag: thrown with Q / D-pad up / touch FRG. Damage falls off linearly to the radius. */
+export const FRAG = { id: 'frag', name: 'KNOT FRAG', damage: 190, radius: 6.5, fuse: 1.6, speed: 16, selfScale: 0.45 };
+
+/** Fire-mode label for the HUD and armory. */
+export function fireLabel(def) {
+  if (def.mode === 'burst') return `BURST ×${def.burst || 3}`;
+  if (def.mode === 'semi') return (def.pellets || 1) > 1 ? 'PUMP' : 'SEMI';
+  return 'AUTO';
+}

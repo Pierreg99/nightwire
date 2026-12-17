@@ -13,6 +13,7 @@ export class Heat {
   }
 
   add(amount) {
+    if (this.frozen) return; // BLACKOUT runs without Heat
     this.points += amount;
     this.decay = 18;
 

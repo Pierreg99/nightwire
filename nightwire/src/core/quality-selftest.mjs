@@ -42,7 +42,8 @@ assert.equal(pullTrigger('semi', true, false), true);
 assert.equal(pullTrigger('semi', false, true), false);
 
 const ids = WEAPONS.map((w) => w.id);
-assert.deepEqual(ids, ['vpr9', 'rh47', 'kestrel', 'haul12', 'nord6']);
+// v2.1: the five slice guns keep slots 1-5; the armory guns follow on 6-8.
+assert.deepEqual(ids, ['vpr9', 'rh47', 'kestrel', 'haul12', 'nord6', 'splice3', 'braka60', 'hush22']);
 const shot = WEAPONS.find((w) => w.id === 'haul12');
 const dmr = WEAPONS.find((w) => w.id === 'nord6');
 const smg = WEAPONS.find((w) => w.id === 'vpr9');

@@ -15,7 +15,7 @@ npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173` (Vite, not a raw `index.html` file). Click **JACK IN**.
+Open `http://127.0.0.1:5173` (Vite, not a raw `index.html` file). Pick a mode on the menu and click **DEPLOY** (or Enter).
 If the canvas stays black, a red **BOOT FAILED** line will show the reason. Hard-refresh after updates.
 
 Vite uses `node_modules` in this folder. If `~/.grok/nightwire-app/node_modules` exists, that copy is used instead.
@@ -34,15 +34,21 @@ Vite uses `node_modules` in this folder. If `~/.grok/nightwire-app/node_modules`
 | Reload | R | X | R |
 | Melee | G / V | R3 | — |
 | Interact / enter vehicle | F | Y | F / VEH |
-| Weapons | 1–5 / wheel | LB / RB | WPN |
+| Weapons | 1–8 / wheel (locked guns are skipped) | LB / RB | WPN |
+| Throw KNOT frag | Q | D-pad up | FRG |
+| Menu: mode / deploy / armory | ← → or A D / Enter / U | LB RB / A | tap |
 | Phone | Tab / B / P | Back | PH |
-| Pause / settings | Esc / ` cycles graphics | Start | II |
+| Pause / settings / END SESSION | Esc / ` cycles graphics | Start | II |
 | Skim editor | F3 (F10 alias) | — | Map app → SKIM |
 | Touch layout | T | — | Pause checkbox |
 | Horn (in vehicle) | H | — | — |
 | Drive | WASD | Left stick | Stick |
 
 Force the touch layout with **T** or Pause even on desktop. Pause → *Touch button size* scales the buttons; while the phone is open only PH and II stay on screen. Touch tracks every finger separately, so stick, look pad and FIRE work at the same time. If the browser refuses pointer lock, hold the left mouse button on the game view and drag to look.
+
+## Modes, armory (v2.1)
+
+COLD CARGO (story), BLACKOUT (wave survival), WIRE RUN (12-target time trial) and NIGHT SHIFT (free roam). Every run ends on a results card that pays XP and credits; credits unlock SPLICE-3, BRAKA-60 and HUSH-22 and buy three upgrade tiers per gun in the ARMORY. Details: [docs/V2_1_MODES_ARMORY.md](docs/V2_1_MODES_ARMORY.md).
 
 ## Editors
 

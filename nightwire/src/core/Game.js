@@ -41,6 +41,10 @@ import { applyWetProfile } from '../fx/wetAsphalt.mjs';
 import { StoryPresenter } from '../ui/StoryPresenter.mjs';
 import { applyTouchScale } from '../ui/pause.js';
 import { photo } from './photo.mjs';
+import { loadProfile } from '../modes/progression.mjs';
+import { ModeDirector } from '../modes/ModeDirector.js';
+import { Grenades } from '../weapons/Grenades.js';
+import { MainMenu } from '../ui/menu.js';
 
 export class Game {
   constructor() {
@@ -55,6 +59,7 @@ export class Game {
     this.input = new Input(this.canvas, this.settings);
     if (this.mode === 'title') this.input.blocked = true;
     this.skins = loadSkins();
+    this.profile = loadProfile(globalThis.localStorage);
     this.lights = { budget: 0, points: [] };
 
     this.gfx = new RenderPipeline(this.canvas, this.qualityProfile);
@@ -107,6 +112,7 @@ export class Game {
     this.bus.on('hurt', (e) => this.player.addTrauma(Math.min(0.6, 0.18 + (e?.n || 10) * 0.012)));
     this.stamina = new Stamina();
     this.weapons = new WeaponSystem(this);
+    this.grenades = new Grenades(this);
     this.vehicles = new VehicleSystem(this);
     this.npcs = new NPCSystem(this);
     this.heat = new Heat(this);
@@ -122,6 +128,8 @@ export class Game {
     this.skinEditor = new SkinEditor(this);
     this.skim = new MapSkimEditor(this);
     this.story = new Campaign(this);
+    this.director = new ModeDirector(this);
+    this.menu = new MainMenu(this);
     this.editors = bindEditorShell(this);
     this.presenter = new StoryPresenter(this);
 
@@ -153,6 +161,13 @@ export class Game {
     this.resize();
     document.getElementById('boot-splash')?.classList.add('hidden');
     this.renderer.setAnimationLoop(() => this.frame());
+    // Results → PLAY AGAIN reloads the page and lands here: deploy straight into the same mode.
+    const again = ModeDirector.takeAutodeploy();
+    if (again) {
+      this.menu.select(again);
+      addEventListener('pointerdown', () => this.audio.resume(), { once: true });
+      setTimeout(() => this.jackIn(), 60);
+    }
   }
 
   photo(kind, type) {
@@ -161,11 +176,13 @@ export class Game {
 
   _bindUi() {
     document.getElementById('btn-jack').onclick = () => this.jackIn();
+    document.getElementById('btn-end-menu').onclick = () => location.reload();
     this.canvas.addEventListener('click', () => {
       if (this.mode === 'play' && !this.input.blocked) lockPointer(this.canvas);
     });
     addEventListener('keydown', (e) => {
-      if (this.mode === 'title') return;
+      if (this.mode === 'title') { this.menu.onKey(e); return; }
+      if (this.mode === 'results') return;
       if (e.code === 'Escape') {
         if (this.phone.openState) this.phone.close();
         else if (this.skim.openState) this.skim.close();
@@ -209,6 +226,9 @@ export class Game {
   }
 
   jackIn() {
+    if (this.mode !== 'title') return;
+    if (this.menu.armoryOpen) this.menu.closeArmory();
+    document.body.classList.add('in-game');
     const title = document.getElementById('title');
     title.classList.add('fade-out');
     setTimeout(() => title.classList.add('hidden'), 280);
@@ -218,8 +238,7 @@ export class Game {
     this.mode = 'play';
     this.input.blocked = false;
     lockPointer(this.canvas);
-    this.presenter.intro();
-    this.story.boot();
+    this.director.start(this.menu.selected);
   }
 
   fadeTo(target, notify) {
@@ -300,7 +319,11 @@ export class Game {
     updateWet(dt, this.qualityProfile, this.settings.reducedFx);
     this.neon?.update(dt, this.qualityProfile, this.settings.reducedFx);
     this.input.poll(dt);
-    if (this.input.pressed('GamepadStart') && this.mode !== 'title' && this.mode !== 'end') {
+    if (this.mode === 'title' && this.input.weaponStep) {
+      this.menu.cycle(Math.sign(this.input.weaponStep));
+      this.input.weaponStep = 0;
+    } else if (this.mode !== 'play') this.input.weaponStep = 0;
+    if (this.input.pressed('GamepadStart') && this.mode !== 'title' && this.mode !== 'end' && this.mode !== 'results') {
       if (this.mode === 'pause') this.pause.close();
       else if (this.mode === 'play' || this.mode === 'phone') this.pause.open();
     }
@@ -339,6 +362,20 @@ export class Game {
       return;
     }
 
+    if (this.mode === 'results') {
+      this.titleT += dt;
+      const t = this.titleT;
+      const p = this.player.pos;
+      this.camera.position.set(p.x + Math.cos(t * 0.15) * 6, p.y + 3.2, p.z + Math.sin(t * 0.15) * 6);
+      this.camera.lookAt(p.x, p.y + 1.2, p.z);
+      this.npcs.update(dt);
+      this.weather.update(dt);
+      this.fx.update(dt);
+      this.post.render(dt);
+      this.input.flushPresses();
+      return;
+    }
+
     if (this.mode === 'end') {
       this.camera.position.set(this.player.pos.x + 2, this.player.pos.y + 2.2, this.player.pos.z + 4);
       this.camera.lookAt(this.player.pos);
@@ -369,8 +406,10 @@ export class Game {
       this.vehicles.update(dt);
       if (!this.player.inVehicle) this.player.applyCamera(this.camera, dt, this.weapons.ads);
       this.weapons.update(dt);
+      this.grenades.update(dt);
       this.npcs.update(dt);
       this.health.update(dt);
+      this.director.update(dt);
       this.heat.update(dt);
       this.story.update();
       this.fx.update(dt);
