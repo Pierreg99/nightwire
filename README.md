@@ -1,65 +1,163 @@
-# NIGHTWIRE
+<p align="center"><img src="docs/images/banner.jpg" alt="NIGHTWIRE title screen" width="100%"></p>
 
-**NIGHTWIRE** is a playable Three.js vertical slice: a tactical FPS set in a rain-soaked, neon-lit night city.
+<h1 align="center">NIGHTWIRE</h1>
 
-## Quick start
+<p align="center">
+  <b>Tactical first-person shooter in a rain-soaked night city.</b><br>
+  Neo-Duisburg, Rhein-Ruhr district · Three.js + Vite · Browser, Windows, Linux, Android<br>
+  <a href="https://github.com/Pierreg99/nightwire/releases/latest"><b>Download v2.1.0</b></a> ·
+  <a href="#game-modes">Modes</a> ·
+  <a href="#arsenal">Arsenal</a> ·
+  <a href="#controls">Controls</a> ·
+  <a href="#build-from-source">Build</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+---
+
+<p align="center"><img src="docs/images/menu.jpg" alt="Main menu with the four game modes" width="88%"></p>
+
+NIGHTWIRE puts you in the boots of **Wire**, a fixer working for the handler **KITE** in a fictional Rhein-Ruhr harbour district: the Hafen with its cranes and Warehouse 09, the magenta-lit Neon-Strip, and the Plattenbau courtyard with safehouse Wohnung 4B. Version 2.1 turns the vertical slice into a full game loop: **menu → mode → play → results → back**, with four modes, an armory with unlocks and upgrades, frag grenades and a persistent profile.
+
+All art, characters and audio are procedural or made for this project. No licensed maps, logos or music.
+
+## Game modes
+
+| | Mode | What you do | Ends when | Record |
+|---|---|---|---|---|
+| 🎬 | **COLD CARGO** · Story | KITE's job: get into Warehouse 09, take the VIP package, raise the Heat, extract through Wohnung 4B or the dock boat. | You extract (or END SESSION) | Clears, Dock-Wear unlock |
+| 🌑 | **BLACKOUT** · Survival | The Hafen grid goes down. Endless waves: runners, crews, armoured enforcers and, every fifth wave, heavies. Waves heal and resupply you; kills drop ammo, med kits, frags and weapon caches. | You flatline | Highest wave + score |
+| ⏱️ | **WIRE RUN** · Time trial | 12 targets marked with magenta beams across the Hafen and the Neon-Strip. Clock runs from deploy. Hitting a civilian costs +5 s, going down +15 s. | All 12 targets down | Best time, GOLD ≤ 2:30 · SILVER ≤ 3:40 · BRONZE ≤ 5:20 |
+| 🌃 | **NIGHT SHIFT** · Free roam | No contract: the whole district, vehicles, phone, radio, NPCs and live Heat with every gun you own. | Pause → END SESSION | Most kills |
+
+Every run ends on a results card with grade (S–D, or the medal in WIRE RUN), kills, headshots, accuracy and time, then pays out **XP** (levels) and **credits** (armory).
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/blackout.jpg" alt="BLACKOUT: a KNOT frag going off next to a crew member on wave 1"><br><sub><b>BLACKOUT</b> — a KNOT frag goes off next to a wave-1 crew member, BRAKA-60 in hand.</sub></td>
+<td width="50%"><img src="docs/images/wirerun.jpg" alt="WIRE RUN: magenta target beams over the harbour"><br><sub><b>WIRE RUN</b> — magenta beams mark the 12 targets; the clock is already running.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/results.jpg" alt="Results card after a BLACKOUT run"><br><sub><b>Results</b> — grade, stats, XP and credits, then play again or back to the menu.</sub></td>
+<td width="50%"><img src="docs/images/armory.jpg" alt="Armory with the new unlockable weapons"><br><sub><b>Armory</b> — unlock SPLICE-3, BRAKA-60 and HUSH-22, upgrade every gun in three tiers, carry more frags.</sub></td>
+</tr>
+</table>
+
+## Arsenal
+
+The five slice guns are always in your kit (keys 1–5). The three armory guns (keys 6–8) are bought with credits, or found for one run in a BLACKOUT weapon cache (heavies drop one).
+
+| Key | Weapon | Class | Fire | Damage | RPM | Mag | Range | How to get |
+|---|---|---|---|---|---|---|---|---|
+| 1 | **VPR-9** | SMG | Auto | 17 | 820 | 30 | 70 m | Starter |
+| 2 | **RH-47** | Assault rifle | Auto | 24 | 620 | 30 | 110 m | Starter |
+| 3 | **KESTREL** | Sidearm | Semi | 34 | 280 | 12 | 60 m | Starter |
+| 4 | **HAUL-12** | Shotgun | Pump, 8 pellets | 8 × 11 | 78 | 6 | 28 m | Starter |
+| 5 | **NORD-6** | Marksman | Semi | 46 | 200 | 10 | 160 m | Starter |
+| 6 | **SPLICE-3** | Burst rifle | 3-round burst | 27 | 900 | 24 | 120 m | Armory · 1 200 CR |
+| 7 | **BRAKA-60** | Light machine gun | Auto, slower movement | 22 | 700 | 75 | 100 m | Armory · 2 200 CR |
+| 8 | **HUSH-22** | Suppressed pistol | Semi, **raises no Heat** | 29 | 360 | 15 | 55 m | Armory · 800 CR |
+| G / V | **WIRE KNIFE** | Melee | — | 55 | — | — | 1.9 m | Always |
+| Q | **KNOT FRAG** | Throwable | 1.6 s fuse, bounces | up to 210 | — | carry 2 (+2 via armory) | 6.5 m radius | Always; +1 per cleared wave, frag drops |
+
+Headshots do 1.8× damage. **Upgrades** (per gun, three tiers each, 400 / 900 / 1 600 CR): *Damage* +8 % per tier, *Mag* +15 % per tier, *Handling* −8 % reload and −10 % spread per tier.
+
+### Enemies (BLACKOUT)
+
+| Archetype | HP (wave 1–3) | Behaviour |
+|---|---|---|
+| Runner | 45 | Fast, light damage, from wave 2 |
+| Crew | 70 | The backbone of every wave |
+| Enforcer | 115 | Helmeted security, from wave 3 |
+| Heavy | 280 | Slow, armoured, hits hard; every 5th wave and random from wave 6; always drops a weapon cache |
+
+From wave 4 enemy HP grows 6 % per wave. All of them hunt you around cover instead of waiting for line of sight.
+
+## Mobile, tablet and gamepad
+
+<table>
+<tr>
+<td width="62%"><img src="docs/images/phone-play.jpg" alt="Phone landscape: BLACKOUT with the touch layout"><br><sub>Phone landscape (Pixel 7 emulation) — BLACKOUT with the touch layout, FRG button and the wave line under the objective.</sub></td>
+<td width="38%"><img src="docs/images/tablet-menu.jpg" alt="Tablet menu"><br><sub>Tablet (iPad emulation) — the menu with all four modes.</sub></td>
+</tr>
+</table>
+
+The touch cluster only shows during a run, so the menu cards are always tappable. Phones in landscape get a compact menu. Touch tracks every finger separately (stick, look pad and FIRE at once).
+
+## Controls
+
+| Action | Keyboard / mouse | Gamepad | Touch |
+|---|---|---|---|
+| Choose mode (menu) | ← → / A D | LB / RB | Tap a card |
+| Deploy (menu) | Enter / Space | A | DEPLOY |
+| Armory (menu) | U | — | ARMORY |
+| Move | WASD | Left stick | Left stick |
+| Look | Mouse | Right stick | Look pad |
+| Fire / aim | LMB / RMB | RT / LT | FIRE / ADS |
+| Reload | R | X | R |
+| Switch weapon | 1–8 / wheel | LB / RB | WPN |
+| Throw KNOT frag | **Q** | **D-pad up** | **FRG** |
+| Melee | G / V | R3 | — |
+| Sprint / crouch / jump | Shift / C / Space | L3 / B / A | stick / CR / JMP |
+| Interact, vehicles | F | Y | F / VEH |
+| Phone | Tab | Back | PH |
+| Pause, settings, END SESSION | Esc | Start | II |
+
+More (editors, graphics presets, accessibility): [nightwire/README.md](nightwire/README.md).
+
+## Download
+
+| Platform | File | Notes |
+|---|---|---|
+| Windows x64 | [`nightwire-2.1.0-win-x64-setup.exe`](https://github.com/Pierreg99/nightwire/releases/download/v2.1.0/nightwire-2.1.0-win-x64-setup.exe) | Installer (choose folder, desktop shortcut). Not code-signed: SmartScreen will warn → *More info → Run anyway*. |
+| Windows x64 | [`nightwire-2.1.0-win-x64-portable.exe`](https://github.com/Pierreg99/nightwire/releases/download/v2.1.0/nightwire-2.1.0-win-x64-portable.exe) | No install, just run. Not code-signed. |
+| Linux x64 | [`nightwire-2.1.0-linux-x86_64.AppImage`](https://github.com/Pierreg99/nightwire/releases/download/v2.1.0/nightwire-2.1.0-linux-x86_64.AppImage) | `chmod +x` and run. |
+| Linux x64 | [`nightwire-2.1.0-linux-amd64.deb`](https://github.com/Pierreg99/nightwire/releases/download/v2.1.0/nightwire-2.1.0-linux-amd64.deb) | `sudo apt install ./nightwire-2.1.0-linux-amd64.deb` |
+| Android 7+ | [`nightwire-2.1.0-debug.apk`](https://github.com/Pierreg99/nightwire/releases/download/v2.1.0/nightwire-2.1.0-debug.apk) | Debug-signed APK for sideloading (allow "install unknown apps"). Not for the Play Store. |
+| All | [`SHA256SUMS.txt`](https://github.com/Pierreg99/nightwire/releases/download/v2.1.0/SHA256SUMS.txt) | `sha256sum -c SHA256SUMS.txt` |
+
+Or play in the browser from source (below). The desktop builds run fully offline.
+
+## Build from source
 
 ```bash
 cd nightwire
-npm install
-npm run dev
+npm ci
+npm run dev          # http://127.0.0.1:5173
+npm test             # quality, layout, modes/armory and build-config self-tests
+npm run build        # web build in dist/
+npm run linux        # AppImage + deb        (release/)
+npm run exe          # Windows portable + zip
+npm run exe:setup    # Windows NSIS installer (Windows, or Linux with wine)
+npm run apk          # Android debug APK     (needs the Android SDK + JDK 21)
 ```
 
-Open `http://127.0.0.1:5173` and select **JACK IN**.
+Signing, Flatpak notes and the release checklist: [nightwire/docs/BUILDS.md](nightwire/docs/BUILDS.md). Design notes for 2.1: [nightwire/docs/V2_1_MODES_ARMORY.md](nightwire/docs/V2_1_MODES_ARMORY.md).
 
-## NIGHTWIRE v2.0
-
-NIGHTWIRE v2.0 consolidates the Machala foundation into a playable vertical slice.
-
-### Core systems
-
-- **Render foundation** — WebGL2, ACES tone mapping, dynamic resolution, post-processing and performance guard.
-- **Night-city atmosphere** — wet materials, decals, rain, puddles, industrial fog and neon response.
-- **Combat** — tactical enemy AI, squad coordination, health, stagger, downed states and weapon feedback.
-- **Story** — Cold Cargo campaign, objectives, heat, checkpoints and save state.
-- **World** — vehicles, pedestrians, interactive props, Apartment 4B safehouse and zone streaming.
-- **Interface** — objective HUD, phone, interaction prompts, settings, accessibility and mobile controls.
-- **Release** — build scripts, Docker deployment, live checks, observability and feedback iteration.
-
-## Mission flow
-
-1. Start the Cold Cargo mission.
-2. Enter a mission zone.
-3. Engage enemies and complete objectives.
-4. Escape heat.
-5. Reach the extraction point.
-
-## Project structure
+## Project layout
 
 ```text
 nightwire/
 ├── src/
-│   ├── characters/
-│   ├── combat/
-│   ├── core/
-│   ├── story/
-│   ├── ui/
-│   └── world/
-├── assets/
-├── docs/
-└── scripts/
+│   ├── modes/       # v2.1: rules (waves, scoring, medals), progression/armory, ModeDirector, self-test
+│   ├── weapons/     # defs, WeaponSystem (burst, upgrades, ownership), Grenades, viewmodel, FP arms
+│   ├── characters/  # procedural humans, NPC AI (hunters, archetypes)
+│   ├── story/       # COLD CARGO campaign
+│   ├── ui/          # menu + armory, HUD, phone, pause, touch, story presenter
+│   ├── world/ fx/ core/ audio/ vehicles/ editors/
+├── electron/        # desktop shell (app:// protocol, sandbox)
+├── android/         # Capacitor 8 project
+└── docs/
 ```
 
-## Documentation
+## Status and honest limits
 
-- [Product overview](nightwire/README.md)
-- [v2 release](nightwire/docs/NIGHTWIRE_V2_RELEASE.md)
-- [Pass section v2](nightwire/docs/PASSES_V2.md)
-- [QA and freeze](nightwire/docs/FULL_VERTICAL_SLICE_QA_FREEZE_V1.md)
-- [Builds: Android, Windows, Linux](nightwire/docs/BUILDS.md)
+- Playable in the browser and as Windows, Linux and Android packages. Automated checks are node self-tests plus a headless-Chrome smoke test; there is no device lab.
+- The Android APK is **debug-signed**. Android refuses to update an install signed with a different key: uninstall an older NIGHTWIRE first (local progress on that device is lost).
+- Windows builds are unsigned and were built on Linux (wine); they were not started on a real Windows machine for this release.
+- Textures are procedural; a few optional photo textures (`/assets/tex/*.jpg`) are not in the repo and fall back to the procedural versions.
+- Screenshots in this README are real frames from the game (headless Chrome, software rendering), captured with scripted aim/positioning.
 
-## Current release
+## Changelog
 
-- **Version:** v2.0.1
-- **Packages:** Android APK/AAB, Windows portable EXE, Linux AppImage/DEB (see [BUILDS](nightwire/docs/BUILDS.md))
-- **Status:** Vertical slice, playable in the browser and as native packages.
+See [CHANGELOG.md](CHANGELOG.md).
