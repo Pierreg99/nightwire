@@ -6,6 +6,7 @@
  */
 
 import * as THREE from 'three';
+import { neonPulse } from './cine.mjs';
 
 const FAULTY_SHARE = 0.22;
 const REACT_RADIUS = 24;
@@ -74,7 +75,9 @@ export class NeonFX {
     this.t += dt;
     const t = this.t;
     for (const it of this.items) {
-      let f = 1 + Math.sin(t * 7.3 + it.phase) * 0.018 * amp + Math.sin(t * 31.0 + it.phase * 3.0) * 0.012 * amp;
+      // Mains hum + slow breathing pulse (profile.neonPulse, cine.mjs).
+      let f = (1 + Math.sin(t * 7.3 + it.phase) * 0.018 * amp + Math.sin(t * 31.0 + it.phase * 3.0) * 0.012 * amp)
+        * neonPulse(t, it.phase, reducedFx ? 0 : (profile?.neonPulse ?? 1));
       if (it.faulty && amp > 0) {
         it.next -= dt;
         if (it.next <= 0) {

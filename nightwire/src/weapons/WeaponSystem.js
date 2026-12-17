@@ -4,7 +4,8 @@ import { applyUpgrades, fragCapacity } from '../modes/progression.mjs';
 import { pullTrigger } from './trigger.js';
 import { makeViewmodel, makeGun, applyViewSkin } from './Viewmodel.js';
 import { LOOK } from '../fx/look.mjs';
-import { adsStep, reloadPose, recoilPose, raisePose } from './anim.mjs';
+import { adsStep, reloadPose, recoilPose, raisePose, sprintPose } from './anim.mjs';
+import { sprintReady, sprintSpreadScale, movementSpreadScale, damageAtRange, recoilRecovery, recoverShareFor } from './handling.mjs';
 
 export class WeaponSystem {
   constructor(game) {
@@ -30,6 +31,9 @@ export class WeaponSystem {
     this.kick = 0;
     this.meleeT = 0;
     this._held = false;
+    this._sprinting = false;
+    this._sinceSprint = 99; // sprint-to-fire readiness clock (handling.mjs)
+    this.sprintReady = 1;
     this.recoilDebt = 0;
     this.recoverT = 0;
     this.vm = makeViewmodel(game.skins.identity, this.def);
@@ -133,14 +137,21 @@ export class WeaponSystem {
       this.throwFrag();
     }
 
-    this.ads = (g.input.ads || g.touchAds || g.input.padAds) && !this.reloading && !g.input.blocked;
+    // Sprinting carries the gun low: no ADS, and accuracy only returns as the
+    // sprint-to-fire readiness curve (handling.mjs) climbs back to 1.
+    this._sprinting = !!(g.player.sprint && (g.player._speed || 0) > 3.5 && g.player.onGround);
+    this._sinceSprint = this._sprinting ? 0 : this._sinceSprint + dt;
+    this.sprintReady = sprintReady(this._sinceSprint, this.def);
+    this.ads = (g.input.ads || g.touchAds || g.input.padAds) && !this.reloading && !g.input.blocked && !this._sprinting;
     this.adsBlend = adsStep(this.adsBlend, this.ads, dt);
     this.raiseT = Math.min(1, this.raiseT + dt / 0.28);
     this.cooldown = Math.max(0, this.cooldown - dt);
     // Kick impulse decays exponentially: sharp snap, soft settle (was linear).
     this.kick *= Math.exp(-11 * dt);
     if (this.kick < 0.001) this.kick = 0;
-    const spreadTarget = THREE.MathUtils.lerp(this.def.spreadHip, this.def.spreadAds, this.adsBlend);
+    const spreadTarget = THREE.MathUtils.lerp(this.def.spreadHip, this.def.spreadAds, this.adsBlend)
+      * sprintSpreadScale(this.sprintReady)
+      * movementSpreadScale(g.player._speed || 0, this.adsBlend, g.player.crouch);
     this.spread = THREE.MathUtils.lerp(this.spread, spreadTarget, 1 - Math.exp(-8 * dt));
     if (this.reloading > 0) {
       this.reloading -= dt;
@@ -170,12 +181,13 @@ export class WeaponSystem {
     if ((g.input.pressed('KeyG') || g.input.pressed('KeyV')) && this.meleeT <= 0) this.melee();
 
     const held = (g.input.fire || g.touchFire || g.input.padFire) && !g.input.blocked;
-    // Recoil recovery: ~55 % of the climb drifts back once the trigger rests.
+    // Recoil recovery: the recoverable share of the climb (per weapon class,
+    // handling.mjs) drifts back once the trigger rests ~90 ms.
     this.recoverT = held ? 0 : this.recoverT + dt;
-    if (this.recoverT > 0.09 && Math.abs(this.recoilDebt) > 1e-4) {
-      const back = this.recoilDebt * (1 - Math.exp(-9 * dt));
-      g.player.pitch -= back;
-      this.recoilDebt -= back;
+    const recovery = recoilRecovery(this.recoilDebt, dt, this.def, this.recoverT);
+    if (recovery.back) {
+      g.player.pitch -= recovery.back;
+      this.recoilDebt = recovery.debt;
     }
     const firing = pullTrigger(this.def.mode || 'auto', held, this._held);
     this._held = held;
@@ -205,13 +217,14 @@ export class WeaponSystem {
       gun.position.lerp(target, 1 - Math.exp(-18 * dt));
       const rp = recoilPose(this.kick, this.kickRoll, this.def.kick);
       const raise = raisePose(this.raiseT);
+      const sprint = sprintPose(this._sprinting ? 1 : 1 - this.sprintReady);
       const reload = this.reloading > 0
         ? reloadPose(1 - Math.max(0, this.reloading) / this.def.reload)
         : { gunDip: 0, gunPitch: 0 };
-      gun.rotation.x = rp.pitch + raise.pitch + reload.gunPitch;
+      gun.rotation.x = rp.pitch + raise.pitch + reload.gunPitch + sprint.pitch;
       gun.position.z += rp.back;
-      gun.position.y += rp.rise - raise.dip - reload.gunDip;
-      this._kickRollPose = rp.roll + raise.roll;
+      gun.position.y += rp.rise - raise.dip - reload.gunDip - sprint.dip;
+      this._kickRollPose = rp.roll + raise.roll + sprint.roll;
     }
     if (g.input.pressed('KeyI') && !this.reloading) this.inspect();
     const arms = this.vm.userData.arms;
@@ -243,7 +256,7 @@ export class WeaponSystem {
     this.recoilI++;
     const climb = rec[1] * 0.045 * this.def.kick;
     g.player.pitch += climb;
-    this.recoilDebt += climb * 0.55;
+    this.recoilDebt += climb * recoverShareFor(this.def);
     g.player.yaw += rec[0] * 0.05 * this.def.kick;
     this.kick = 1;
     this.kickRoll = rec[0] < 0 ? -1 : 1;
@@ -280,7 +293,7 @@ export class WeaponSystem {
     if (npcHit && (!worldHit || npcHit.t <= worldHit.t)) {
       end = npcHit.point;
       const head = npcHit.head;
-      const dmg = this.def.damage * (head ? 1.8 : 1);
+      const dmg = damageAtRange(this.def.damage, npcHit.t, this.def) * (head ? 1.8 : 1);
       const res = g.npcs.hurt(npcHit.npc, dmg, head);
       g.hud.hitmarker(head, res === 'kill');
       if (res === 'kill') g.hitstop?.(head);

@@ -2,9 +2,16 @@
 
 All notable changes to NIGHTWIRE. Versions follow semver; the Android versionCode is `major*10000 + minor*100 + patch`.
 
-## [Unreleased] — cinematic realism, shooting animation, side contracts
+## [Unreleased] — combo pass (streaks, handling, reactions, quests) + cinematic realism, shooting animation, side contracts
 
 ### Added
+- **Kill-streak combo** (`src/modes/combo.mjs`, pure): kills chained inside 4.5 s build DOUBLE TAP → TRIPLE WIRE → QUAD CIRCUIT → OVERDRIVE → BLACKOUT RAMPAGE → NIGHTWIRE, multiplying kill score 1.25×–3× in every mode. HUD mode line shows streak, multiplier and countdown; milestones toast once with a rising confirm chime; best streak + streak score bonus land on the results card / story end card; the booking pays a capped streak XP/credit bonus through `rules.rewards` and lifts the grade a little. Death/down drops the chain.
+- **Weapon handling feel** (`src/weapons/handling.mjs`, pure): per-class sprint-to-fire readiness (sprint carries the gun low, no ADS, spread penalty decays as the gun comes up, sprint pose in `anim.mjs`), movement spread bloom steadied by ADS/crouch, per-class ADS movement speed, per-class damage falloff with range, and per-class recoil-recovery share/rate replacing the single global values.
+- **Enemy reactions** (`src/characters/reactions.mjs`, pure): flinch/stagger thresholds by damage, headshot and cause; stagger stops movement and interrupts the trigger; suppression builds under sustained fire and decays, sagging aim, slowing the trigger, widening spread and slowing movement. Archetype mass scales it (heavies shrug off, runners fold); civilians/dummies unaffected.
+- **Eight new side contracts** (16 total): DEAD EYE accuracy (65 %, 30+ shots), WIRE STREAK ×5, OVERDRIVE ×8, SCORE CHASER / HIGH VOLTAGE score, PAR BREAKER fast clear, STILL STANDING no-down clear, LONG SHIFT 5-minute free roam. Completions latch mid-run, so a later accuracy dip never un-pays a toast.
+- **Cinematic FX curves** (`src/fx/cine.mjs`, pure) + tier fields `storm` / `neonPulse` / `particleCap` / `hurtPulse`: double-strike lightning flash with distant thunder (tier-scaled, off with motion off / reduced FX, base light always restored), slow neon breathing on top of the mains hum, tier-scaled damage vignette in the post pass, and live-particle pool caps per tier (ULTRA 160 … MOBILE 64, reduced FX a third) including the casing cap. Advisory `suggestTier` helper with hysteresis dead zone in `Quality.js`; explicit quality picks still win.
+- **Audio**: streak milestone confirm tones (pitch climbs with the chain) and distant thunder after lightning, both on the existing synth patterns.
+- **Tests**: combo chain/multiplier/milestone/reward, new contract kinds + latching, handling curves, reaction thresholds and grade/reward booking in `modes-selftest.mjs`; combo profile fields, tier ordering, `suggestTier` and cine curves in `quality-selftest.mjs`.
 - **Side contracts**: every run in every mode carries two optional objectives (VISOR WORK headshots, KNOT TIED frag kills, WIRE KNIFE melee kills, BODY COUNT, HOLD THE QUAY wave 5, CLEAN HANDS no-penalty clear, GHOST SHIFT, COLD OPEN), rotated deterministically by profile run count (`src/modes/contracts.mjs`, pure). Progress rides on the HUD mode line, completion toasts once per contract, and the bonus XP/credits are booked through `rules.rewards` and shown on the results card / story end card.
 - **Kill feedback**: kill hitmarker (amber, longer) distinct from hit/headshot markers, brief hitstop on kills (longer on headshots, quality-scaled, off with motion off / reduced FX), and a directional damage arc showing where the shot came from.
 - **Shooting animation** (`src/weapons/anim.mjs`, pure curves): exponential recoil kick with recoil-pattern roll, staged reload pose (mag drop/hang/seat-tap, gun dip/roll, support-hand timing), weapon-raise after a switch, and a smooth ADS blend driving gun position, spread and FOV together.
@@ -19,7 +26,7 @@ All notable changes to NIGHTWIRE. Versions follow semver; the Android versionCod
 - README now shows the existing `docs/images/phone-menu.jpg` capture (the only screenshot not yet used) with an honest caption; no new screenshots were fabricated for this pass.
 
 ### Known limits
-- Unreleased: no version bump, no new downloads, no new screenshots (captures need a built run). Self-tests were extended but this pass was authored without executing the game; verify with `npm test` and a smoke run before release.
+- Unreleased: no version bump, no new downloads, no new screenshots (captures need a built run). Self-tests were extended but these passes were authored without executing the game (AUTHORED / NOT_RUN); verify with `npm test` and a smoke run before release. Balance values (streak window/multipliers, falloff, stagger thresholds, lightning cadence) are first-pass numbers that need a played run to tune.
 
 ## [2.1.0] — 2026-12-17
 

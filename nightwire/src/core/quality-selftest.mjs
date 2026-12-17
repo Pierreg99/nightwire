@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { PROFILES, resolveProfile, applyLightBudget, detectEnv, createAdaptiveScale } from './Quality.js';
+import { PROFILES, resolveProfile, applyLightBudget, detectEnv, createAdaptiveScale, suggestTier, TIER_ORDER } from './Quality.js';
+import { lightningEnvelope, nextLightningGap, neonPulse, hurtVignette, particleBudget, impactCount } from '../fx/cine.mjs';
 import { moveFromStick, lookFromStick, stickAxis } from './padmap.js';
 import { WEAPONS } from '../weapons/defs.js';
 import { pullTrigger } from '../weapons/trigger.js';
@@ -137,4 +138,50 @@ for (let i = 1; i < order.length; i++) {
 }
 assert.ok(PROFILES.ultra.wetEnv > 1, 'ULTRA boosts wet-surface reflections');
 assert.ok(PROFILES.mobile.cinematic < 0.5, 'MOBILE keeps hitstop/shake subtle');
-console.log('quality + pad + trigger + env + adaptive + immersive + second-pass + cinematic self-test ok');
+// Combo pass: storm / neon breathing / particle cap / hurt vignette per tier.
+const COMBO = ['storm', 'neonPulse', 'particleCap', 'hurtPulse'];
+for (const p of Object.values(PROFILES)) for (const k of COMBO) assert.ok(p[k] !== undefined, `${p.id}.${k} missing`);
+for (let i = 1; i < order.length; i++) {
+  const a = PROFILES[order[i - 1]];
+  const b = PROFILES[order[i]];
+  assert.ok(b.storm <= a.storm && b.neonPulse <= a.neonPulse, `${b.id} storm/pulse <= ${a.id}`);
+  assert.ok(b.particleCap <= a.particleCap && b.hurtPulse <= a.hurtPulse, `${b.id} particle/hurt <= ${a.id}`);
+}
+assert.equal(PROFILES.ultra.particleCap, 160);
+assert.equal(PROFILES.mobile.particleCap, 64, 'MOBILE pool cap stays small');
+assert.ok(PROFILES.mobile.storm < PROFILES.ultra.storm, 'lightning is rarer/weaker on MOBILE');
+
+// Advisory tier suggestion with a hysteresis dead zone.
+assert.deepEqual(TIER_ORDER, ['ultra', 'high', 'medium', 'mobile']);
+assert.equal(suggestTier('ultra', 30), 'high', 'slow frames suggest stepping down');
+assert.equal(suggestTier('mobile', 30), null, 'nothing below MOBILE');
+assert.equal(suggestTier('high', 8), 'ultra', 'fast frames suggest stepping up');
+assert.equal(suggestTier('ultra', 8), null, 'nothing above ULTRA');
+assert.equal(suggestTier('medium', 18), null, 'dead zone: no flapping');
+assert.equal(suggestTier('nope', 30), null);
+assert.equal(suggestTier('ultra', NaN), null);
+
+// Cinematic curves (fx/cine.mjs).
+assert.equal(lightningEnvelope(-1), 0);
+assert.equal(lightningEnvelope(0), 1, 'first strike is full strength');
+assert.ok(Math.abs(lightningEnvelope(0.18) - 0.75) < 1e-9, 'second strike lands at 180 ms');
+assert.equal(lightningEnvelope(2), 0, 'flash is gone inside a second');
+assert.equal(nextLightningGap(0.5, 0), Infinity, 'storm 0 never strikes');
+assert.ok(nextLightningGap(0.5, 1) < nextLightningGap(0.5, 0.25), 'weaker tiers strike rarer');
+assert.equal(neonPulse(3, 1, 0), 1, 'pulse amp 0 is steady');
+for (let t = 0; t < 10; t += 0.37) {
+  const v = neonPulse(t, 1.3, 1);
+  assert.ok(v > 0.93 && v < 1.07, 'neon breathing stays subtle');
+}
+assert.ok(Math.abs(hurtVignette({ hurt: 1, hp: 100 }) - 0.9) < 1e-9);
+assert.ok(Math.abs(hurtVignette({ hurt: 1, hp: 100, reduced: true }) - 0.45) < 1e-9, 'reduced FX halves the vignette');
+assert.equal(hurtVignette({ hurt: 0, hp: 100 }), 0);
+assert.ok(hurtVignette({ hurt: 0, hp: 10, time: 1 }) > 0, 'low HP pulses');
+assert.ok(hurtVignette({ hurt: 1, hp: 100, scale: 0.55 }) < hurtVignette({ hurt: 1, hp: 100, scale: 1 }), 'tier scale applies');
+assert.equal(particleBudget(PROFILES.ultra, false), 160);
+assert.equal(particleBudget(PROFILES.ultra, true), 54, 'reduced FX cuts the pool to a third');
+assert.equal(particleBudget(PROFILES.mobile, false), 64);
+assert.equal(particleBudget({}, false), 96, 'missing profile falls back');
+assert.equal(impactCount(PROFILES.ultra, false), 28);
+assert.equal(impactCount(PROFILES.ultra, true), 10);
+console.log('quality + pad + trigger + env + adaptive + immersive + second-pass + cinematic + combo self-test ok');

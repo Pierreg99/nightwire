@@ -7,6 +7,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { BokehPass } from 'three/examples/jsm/postprocessing/BokehPass.js';
 import { LOOK } from './look.mjs';
+import { hurtVignette } from './cine.mjs';
 
 // Linear grade. OutputPass is the only tone-map. Do not encode sRGB here.
 const GRADE = LOOK.grade.map((n) => n.toFixed(4)).join(', ');
@@ -242,9 +243,12 @@ export class PostFX {
     const h = this.game.health;
     let hurt = 0;
     if (h && this.game.mode !== 'title') {
-      const low = h.hp < 35 ? (1 - h.hp / 35) * (0.45 + 0.25 * Math.sin(this.game.time.elapsed * 5.2)) : 0;
-      hurt = Math.min(1, Math.max(h.hurt * 0.85, low));
-      if (reduced) hurt *= 0.5;
+      // Tier-scaled damage vignette (profile.hurtPulse, cine.mjs); the
+      // low-HP pulse needs motion, reduced FX halves the whole effect.
+      hurt = hurtVignette({
+        hurt: h.hurt, hp: h.hp, maxHp: h.max, time: this.game.time.elapsed,
+        scale: p.hurtPulse ?? 1, reduced, motion,
+      });
     }
     this.film.uniforms.hurt.value = hurt;
     this.film.uniforms.cvd.value = { deuteranopia: 1, protanopia: 2, tritanopia: 3 }[this.game.settings.colorMode] || 0;

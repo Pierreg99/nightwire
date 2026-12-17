@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mat, boxMesh } from '../world/props.mjs';
 import { makeHuman } from './HumanBody.mjs';
 import { HumanAnimator } from './HumanAnimator.mjs';
+import { flinchFor, suppressStep, aimFactor, fireDelayScale, spreadScale, moveScale } from './reactions.mjs';
 
 const SKIN_TONES = [0x9a6a52, 0x6e4836, 0xc89474, 0x4c3226, 0xae7a5e, 0x82573f];
 const EYES = ['#4a3420', '#2e4a5a', '#3a3a24', '#22160e', '#4a5a3a'];
@@ -120,7 +121,7 @@ export class NPCSystem {
       wander: !!s.wander, hp: s.hp ?? (s.dummy ? 40 : s.type === 'crew' ? 70 : s.type === 'heavy' ? 280 : 50),
       // v2.1 mode fields: tag (wave / contract), chase without line of sight, speed and damage multipliers.
       tag: s.tag || null, key: s.key || s.type, hunt: !!s.hunt, speed: s.speed ?? 2.35, dmg: s.dmg ?? 1,
-      noHeat: !!s.noHeat, deadT: 0, fireDelay: s.fireDelay ?? 1,
+      noHeat: !!s.noHeat, deadT: 0, fireDelay: s.fireDelay ?? 1, staggerT: 0, suppress: 0,
       alive: true, state: 'idle', t: Math.random() * 10, aim: 0,
       origin: new THREE.Vector3(s.x, 0, s.z), vel: new THREE.Vector3(),
       yaw: s.yaw || 0, cooldown: 0, head: headBone, human, anim, blob,
@@ -160,6 +161,12 @@ export class NPCSystem {
     this.game.director?.onHurt(n, dmg, head);
     const dir = this.game.camera.getWorldDirection(new THREE.Vector3());
     n.anim.hitReact(dir, Math.min(1.6, dmg / 25), head);
+    // Behavioural reaction (reactions.mjs): heavy hits stagger and interrupt
+    // the trigger, sustained fire suppresses aim, rate and accuracy.
+    const reaction = flinchFor({ dmg, head, type: n.type, cause });
+    n.staggerT = Math.max(n.staggerT || 0, reaction.stagger);
+    n.suppress = suppressStep(n.suppress || 0, 0, reaction.suppress);
+    if (reaction.interrupt) n.cooldown = Math.max(n.cooldown, reaction.stagger + 0.25);
     if (n.hp <= 0) {
       n.alive = false;
       n.mesh.userData.yawQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), n.yaw);
@@ -220,6 +227,9 @@ export class NPCSystem {
       }
       const toP = player.clone().sub(n.mesh.position);
       const dist = toP.length();
+      n.staggerT = Math.max(0, (n.staggerT || 0) - dt);
+      n.suppress = suppressStep(n.suppress || 0, dt);
+      const reactMove = moveScale(n.staggerT, n.suppress);
       n.mesh.rotation.y = damp(n.mesh.rotation.y, n.yaw, 6, dt);
 
       if (n.wander && dist > 2.4) {
@@ -240,11 +250,11 @@ export class NPCSystem {
 
       const aware = n.hostile || (n.guard && this.game.heat.level >= 1);
       // Hunters (BLACKOUT waves) close in even without line of sight; collision slides them around cover.
-      if (n.hunt && dist > 6) {
+      if (n.hunt && dist > 6 && reactMove > 0) {
         const yaw = Math.atan2(toP.x, toP.z);
         n.yaw = yaw;
-        n.mesh.position.x += Math.sin(yaw) * dt * n.speed;
-        n.mesh.position.z += Math.cos(yaw) * dt * n.speed;
+        n.mesh.position.x += Math.sin(yaw) * dt * n.speed * reactMove;
+        n.mesh.position.z += Math.cos(yaw) * dt * n.speed * reactMove;
         n.mesh.position.y = this.game.world.collision.floorY(n.mesh.position.x, n.mesh.position.z, n.mesh.position.y + 1);
         this.game.world.collision.resolve(n.mesh.position, 0.28, 1.6, 0.35);
       }
@@ -255,22 +265,22 @@ export class NPCSystem {
           n.mesh.position.clone().add(new THREE.Vector3(0, 1.5, 0)), dir, dist - 0.5,
         );
         if (!blocked) {
-          aiming = n.type !== 'civil' && n.type !== 'dummy';
+          aiming = n.type !== 'civil' && n.type !== 'dummy' && n.staggerT <= 0;
           n.yaw = Math.atan2(toP.x, toP.z);
-          if (n.hostile && !n.hunt && dist > 7.5) {
-            n.mesh.position.x += Math.sin(n.yaw) * dt * n.speed;
-            n.mesh.position.z += Math.cos(n.yaw) * dt * n.speed;
+          if (n.hostile && !n.hunt && dist > 7.5 && reactMove > 0) {
+            n.mesh.position.x += Math.sin(n.yaw) * dt * n.speed * reactMove;
+            n.mesh.position.z += Math.cos(n.yaw) * dt * n.speed * reactMove;
             n.mesh.position.y = this.game.world.collision.floorY(n.mesh.position.x, n.mesh.position.z, n.mesh.position.y + 1);
             this.game.world.collision.resolve(n.mesh.position, 0.28, 1.6, 0.35);
           }
           n.cooldown -= dt;
-          if (n.cooldown <= 0 && dist < 28 && n.type !== 'dummy') {
-            n.cooldown = (0.45 + Math.random() * 0.35) * (n.fireDelay || 1);
+          if (n.cooldown <= 0 && dist < 28 && n.type !== 'dummy' && n.staggerT <= 0) {
+            n.cooldown = (0.45 + Math.random() * 0.35) * (n.fireDelay || 1) * fireDelayScale(n.suppress);
             this._shootAt(n, eye);
           }
         }
       }
-      n.anim.aim = damp(n.anim.aim, aiming ? 1 : 0, 6, dt);
+      n.anim.aim = damp(n.anim.aim, aiming ? aimFactor(n.suppress) : 0, 6, dt);
       // measured ground speed drives the gait (no foot sliding against the cycle)
       const moved = Math.hypot(n.mesh.position.x - n.last.x, n.mesh.position.z - n.last.z) / Math.max(dt, 1e-4);
       n.anim.speed = damp(n.anim.speed, moved, 8, dt);
@@ -282,8 +292,9 @@ export class NPCSystem {
     if (this.game.mode !== 'play') return;
     const origin = n.mesh.position.clone().add(new THREE.Vector3(0, 1.5, 0));
     const dir = eye.clone().sub(origin);
-    dir.x += (Math.random() - 0.5) * 0.12;
-    dir.y += (Math.random() - 0.5) * 0.08;
+    const spread = spreadScale(n.suppress || 0);
+    dir.x += (Math.random() - 0.5) * 0.12 * spread;
+    dir.y += (Math.random() - 0.5) * 0.08 * spread;
     dir.normalize();
     this.game.fx.tracer(origin, origin.clone().addScaledVector(dir, 40));
     this.game.audio?.gun('smg', n.mesh.position, 0.45);
