@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { modeById, waveSpec, scoreKill, waveBonus, CONTRACT, contractMedal, gradeRun, rewards, formatTime, accuracy, ARCHETYPES } from './rules.mjs';
 import { saveProfile, recordRun, levelFor } from './progression.mjs';
 import { WEAPONS } from '../weapons/defs.js';
+import { contractsForMode, evaluateContracts, contractLine } from './contracts.mjs';
 import { unlockPointer } from '../core/Input.js';
 
 // Open ground in the Hafen (checked against collision at runtime, nudged if blocked).
@@ -15,7 +16,7 @@ const CONTRACT_POINTS = [
 ];
 const PICKUP_COLORS = { ammo: 0xffb35a, med: 0x3ee0ff, cache: 0xff2d6a, frag: 0xff6aa0 };
 
-const freshStats = () => ({ kills: 0, headshots: 0, shots: 0, hits: 0, score: 0, wave: 0, reached: 0, time: 0, cleared: false, penalty: 0, downs: 0, targets: 0, found: [] });
+const freshStats = () => ({ kills: 0, headshots: 0, shots: 0, hits: 0, score: 0, wave: 0, reached: 0, time: 0, cleared: false, penalty: 0, downs: 0, targets: 0, found: [], fragKills: 0, meleeKills: 0 });
 
 export class ModeDirector {
   constructor(game) {
@@ -41,6 +42,9 @@ export class ModeDirector {
     this.profile.lastMode = this.id;
     saveProfile(globalThis.localStorage, this.profile);
     this.stats = freshStats();
+    // Two side contracts ride along with every mode, rotated by run count.
+    this.contracts = contractsForMode(this.id, this.profile.runs || 0);
+    this._contractsDone = 0;
     this.active = true;
     this.damageScale = 1;
     document.body.dataset.mode = this.id;
@@ -48,6 +52,7 @@ export class ModeDirector {
       this.objective = null;
       g.presenter.intro();
       g.story.boot();
+      g.hud.notify('SIDE CONTRACTS · ' + this.contracts.map((c) => c.name).join(' + '));
       return;
     }
     const SUBS = { survival: 'HAFEN · GRID DOWN · WAVES', contract: '12 TARGETS · HAFEN + NEON-STRIP · CLOCK RUNNING', free: 'NEO-DUISBURG · NO CONTRACT · HEAT LIVE' };
@@ -55,6 +60,7 @@ export class ModeDirector {
     if (this.id === 'survival') this._startSurvival();
     else if (this.id === 'contract') this._startContract();
     else this._startFree();
+    g.hud.notify('SIDE CONTRACTS · ' + this.contracts.map((c) => c.name + ' (' + c.blurb + ')').join(' · '));
   }
 
   // ---------- BLACKOUT (survival) ----------
@@ -207,7 +213,20 @@ export class ModeDirector {
     else if (this.id === 'contract') this._updateContract(dt);
     else if (this.id === 'free') this.line = 'KILLS ' + this.stats.kills + ' · ' + formatTime(this.stats.time);
     else this.line = '';
+    const side = contractLine(this.contracts, this.stats);
+    if (side) this.line = this.line ? this.line + ' · ' + side : side;
+    this._checkContracts();
     this._updatePickups(dt);
+  }
+
+  _checkContracts() {
+    const { done } = evaluateContracts(this.contracts, this.stats);
+    if (done.length > (this._contractsDone || 0)) {
+      const fresh = done[done.length - 1];
+      this._contractsDone = done.length;
+      this.game.hud.notify('SIDE CONTRACT ✓ ' + fresh.name + ' · +' + fresh.reward.xp + ' XP · +' + fresh.reward.credits + ' CR');
+      this.game.audio?.objective();
+    }
   }
 
   onShot(hit, head) {
@@ -227,7 +246,7 @@ export class ModeDirector {
     }
   }
 
-  onKill(n, head) {
+  onKill(n, head, cause = 'gun') {
     if (!this.active) return;
     const g = this.game;
     if (n.type === 'civil') return;
@@ -235,6 +254,8 @@ export class ModeDirector {
     if (n.type === 'dummy' && this.id !== 'contract') return;
     this.stats.kills += 1;
     if (head) this.stats.headshots += 1;
+    if (cause === 'frag') this.stats.fragKills += 1;
+    if (cause === 'melee') this.stats.meleeKills += 1;
     if (n.beacon) { g.scene.remove(n.beacon); n.beacon = null; }
     if (this.id === 'contract') {
       this.stats.score += 150 + (head ? 50 : 0);
@@ -327,13 +348,17 @@ export class ModeDirector {
     this.stats.cleared = true;
     const res = this._book();
     const el = document.getElementById('end-stats');
-    if (el) el.textContent = 'GRADE ' + res.grade + ' · ' + this.stats.kills + ' KILLS · +' + res.reward.xp + ' XP · +' + res.reward.credits + ' CR' + (res.rec.leveledUp ? ' · LEVEL ' + res.rec.level + '!' : '');
+    if (el) el.textContent = 'GRADE ' + res.grade + ' · ' + this.stats.kills + ' KILLS · SIDE ' + res.stats.contractsDone.length + '/' + res.stats.contractsTotal + ' · +' + res.reward.xp + ' XP · +' + res.reward.credits + ' CR' + (res.rec.leveledUp ? ' · LEVEL ' + res.rec.level + '!' : '');
     this.active = false;
     void kind;
   }
 
   _book() {
     const stats = { ...this.stats };
+    const side = evaluateContracts(this.contracts, stats);
+    stats.contractBonus = side.bonus;
+    stats.contractsDone = side.done.map((c) => c.name);
+    stats.contractsTotal = side.total;
     if (this.id === 'contract') stats.time = this.stats.time + this.stats.penalty;
     const reward = rewards(this.id, stats);
     const rec = recordRun(this.profile, this.id, stats, reward);
@@ -367,6 +392,7 @@ export class ModeDirector {
     if (this.id === 'contract') rows.push(['TIME', formatTime(s.time)], ['TARGETS', s.kills + ' / ' + CONTRACT.targets], ['PENALTIES', '+' + s.penalty + ' s'], ['MEDAL', medal || '—']);
     rows.push(['KILLS', s.kills], ['HEADSHOTS', s.headshots], ['ACCURACY', Math.round(accuracy(s) * 100) + ' %'], ['TIME ON SHIFT', formatTime(this.id === 'contract' ? this.stats.time : s.time)]);
     if (s.found.length) rows.push(['CACHES FOUND', s.found.map((id) => WEAPONS.find((w) => w.id === id)?.name).join(', ')]);
+    if (s.contractsTotal) rows.push(['SIDE CONTRACTS', s.contractsDone.length + ' / ' + s.contractsTotal + (s.contractsDone.length ? ' · ' + s.contractsDone.join(', ') : '')]);
     const lv = levelFor(this.profile.xp);
     const card = document.getElementById('results');
     card.querySelector('.res-kicker').textContent = m.tag + ' · ' + m.name;

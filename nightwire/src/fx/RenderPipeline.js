@@ -87,7 +87,12 @@ export class RenderPipeline {
     this.renderer.toneMappingExposure = profile.exposure;
     if (moon) this._shadow(moon, profile);
     if (scene?.fog) scene.fog.density = profile.fog;
-    if (scene) scene.backgroundIntensity = profile.bg;
+    if (scene) {
+      scene.backgroundIntensity = profile.bg;
+      scene.backgroundBlurriness = profile.bgBlur ?? 0.38;
+      // Image-based lighting strength follows the tier (wet streets pick this up first).
+      if ('environmentIntensity' in scene) scene.environmentIntensity = profile.envScale;
+    }
     if (hemi) hemi.intensity = profile.hemi;
     this.tuneMaterials(scene, profile);
     this.post?.setProfile?.(profile);
@@ -99,8 +104,8 @@ export class RenderPipeline {
     moon.castShadow = profile.shadow > 0;
     moon.shadow.mapSize.set(profile.shadow, profile.shadow);
     moon.shadow.bias = -0.00012;
-    moon.shadow.normalBias = profile.shadow >= 2048 ? 0.03 : 0.05;
-    moon.shadow.radius = profile.shadow >= 2048 ? 1.2 : 2.2;
+    moon.shadow.normalBias = profile.shadow >= 2048 ? 0.022 : 0.05;
+    moon.shadow.radius = profile.shadowSoft ?? (profile.shadow >= 2048 ? 1.2 : 2.2);
     if (moon.shadow.map) {
       moon.shadow.map.dispose();
       moon.shadow.map = null;
@@ -130,18 +135,29 @@ export class RenderPipeline {
     if (!root) return;
     const maxA = this.renderer.capabilities.getMaxAnisotropy?.() || profile.aniso;
     const aniso = Math.min(maxA, profile.aniso);
+    const seenTex = new Set();
     root.traverse((o) => {
       if (!o.isMesh || !o.material) return;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mats) {
         if (!m) continue;
-        if (m.map && m.map.anisotropy !== aniso) {
-          m.map.anisotropy = aniso;
-          m.map.needsUpdate = true;
+        // Every texture slot gets the tier anisotropy, not just the colour map:
+        // normal/roughness maps are what shimmer on wet ground at grazing angles.
+        for (const slot of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'bumpMap', 'clearcoatNormalMap']) {
+          const tex = m[slot];
+          if (!tex || seenTex.has(tex)) continue;
+          seenTex.add(tex);
+          if (tex.anisotropy !== aniso) {
+            tex.anisotropy = aniso;
+            tex.needsUpdate = true;
+          }
         }
         if (m.envMapIntensity != null) {
           if (m.userData.baseEnv == null) m.userData.baseEnv = m.envMapIntensity;
-          m.envMapIntensity = m.userData.baseEnv * profile.envScale;
+          // Wet / glossy surfaces (clearcoat, low roughness) get the extra env
+          // reflection boost so neon pools read on the street, tier-gated.
+          const wet = (m.clearcoat ?? 0) >= 0.3 || (m.roughness != null && m.roughness <= 0.3);
+          m.envMapIntensity = m.userData.baseEnv * profile.envScale * (wet ? (profile.wetEnv ?? 1) : 1);
         }
         if (m.clearcoat != null) {
           if (m.userData.baseCoat == null) m.userData.baseCoat = m.clearcoat;

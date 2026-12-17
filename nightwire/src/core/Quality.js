@@ -44,6 +44,13 @@ export const PROFILES = {
     motionBlur: 0.5,
     dressing: 1,
     skyline: 3,
+    // cinematic realism pass: wet-surface env boost, sky sharpness, shadow softness,
+    // muzzle-light scale and hitstop/shake strength. Costs fall with the tier.
+    wetEnv: 1.28,
+    bgBlur: 0.3,
+    shadowSoft: 1.1,
+    muzzle: 1,
+    cinematic: 1,
   },
   high: {
     id: 'high',
@@ -90,6 +97,11 @@ export const PROFILES = {
     motionBlur: 0.35,
     dressing: 1,
     skyline: 3,
+    wetEnv: 1.16,
+    bgBlur: 0.38,
+    shadowSoft: 1.4,
+    muzzle: 0.9,
+    cinematic: 0.85,
   },
   medium: {
     id: 'medium',
@@ -136,6 +148,11 @@ export const PROFILES = {
     motionBlur: 0,
     dressing: 0.7,
     skyline: 2,
+    wetEnv: 1.05,
+    bgBlur: 0.45,
+    shadowSoft: 2.2,
+    muzzle: 0.75,
+    cinematic: 0.6,
   },
   mobile: {
     id: 'mobile',
@@ -182,6 +199,11 @@ export const PROFILES = {
     motionBlur: 0,
     dressing: 0.45,
     skyline: 1,
+    wetEnv: 0.9,
+    bgBlur: 0.5,
+    shadowSoft: 2.6,
+    muzzle: 0.55,
+    cinematic: 0.35,
   },
 };
 

@@ -4,6 +4,7 @@ import { applyUpgrades, fragCapacity } from '../modes/progression.mjs';
 import { pullTrigger } from './trigger.js';
 import { makeViewmodel, makeGun, applyViewSkin } from './Viewmodel.js';
 import { LOOK } from '../fx/look.mjs';
+import { adsStep, reloadPose, recoilPose, raisePose } from './anim.mjs';
 
 export class WeaponSystem {
   constructor(game) {
@@ -22,6 +23,9 @@ export class WeaponSystem {
     this.reloading = 0;
     this.recoilI = 0;
     this.ads = false;
+    this.adsBlend = 0; // 0 hip → 1 sights, drives gun pose, spread and FOV
+    this.kickRoll = 1;
+    this.raiseT = 1; // weapon-raise animation after a switch
     this.spread = 0;
     this.kick = 0;
     this.meleeT = 0;
@@ -75,6 +79,8 @@ export class WeaponSystem {
     this.burstLeft = 0;
     this.reloading = 0;
     this.recoilI = 0;
+    this.raiseT = 0;
+    this._magY = null;
     this._held = false;
     const old = this.vm.getObjectByName('gun');
     if (old) this.vm.remove(old);
@@ -128,19 +134,30 @@ export class WeaponSystem {
     }
 
     this.ads = (g.input.ads || g.touchAds || g.input.padAds) && !this.reloading && !g.input.blocked;
+    this.adsBlend = adsStep(this.adsBlend, this.ads, dt);
+    this.raiseT = Math.min(1, this.raiseT + dt / 0.28);
     this.cooldown = Math.max(0, this.cooldown - dt);
-    this.kick = Math.max(0, this.kick - dt * 8);
-    this.spread = THREE.MathUtils.lerp(this.spread, this.ads ? this.def.spreadAds : this.def.spreadHip, 1 - Math.exp(-8 * dt));
+    // Kick impulse decays exponentially: sharp snap, soft settle (was linear).
+    this.kick *= Math.exp(-11 * dt);
+    if (this.kick < 0.001) this.kick = 0;
+    const spreadTarget = THREE.MathUtils.lerp(this.def.spreadHip, this.def.spreadAds, this.adsBlend);
+    this.spread = THREE.MathUtils.lerp(this.spread, spreadTarget, 1 - Math.exp(-8 * dt));
     if (this.reloading > 0) {
       this.reloading -= dt;
       const mag = this.vm.getObjectByName('mag');
-      if (mag) mag.position.y = -0.1 - Math.sin(Math.min(1, (this.def.reload - this.reloading) / this.def.reload) * Math.PI) * 0.18;
+      if (mag) {
+        // Staged reload: mag drops, hangs, seats with a tap (anim.mjs reloadPose).
+        const pose = reloadPose(1 - Math.max(0, this.reloading) / this.def.reload);
+        if (this._magY == null) this._magY = mag.position.y;
+        mag.position.y = this._magY - pose.magDrop * 0.19;
+        mag.rotation.x = pose.magTilt;
+      }
       if (this.reloading <= 0) {
         const need = this.def.mag - this.mag.mag;
         const take = Math.min(need, this.mag.reserve);
         this.mag.mag += take;
         this.mag.reserve -= take;
-        if (mag) mag.position.y = -0.1;
+        if (mag) { mag.position.y = this._magY ?? -0.1; mag.rotation.x = 0; }
       }
     }
     if ((g.input.pressed('KeyR') || g.touchReload) && this.mag.mag < this.def.mag && this.mag.reserve > 0) {
@@ -184,9 +201,17 @@ export class WeaponSystem {
     const ads = new THREE.Vector3(0.0, -0.145, -0.32);
     const gun = this.vm.getObjectByName('gun');
     if (gun) {
-      gun.position.lerp(this.ads ? ads : hip, 1 - Math.exp(-14 * dt));
-      gun.rotation.x = -this.kick * 0.4;
-      gun.position.z += this.kick * 0.04;
+      const target = hip.lerp(ads, this.adsBlend);
+      gun.position.lerp(target, 1 - Math.exp(-18 * dt));
+      const rp = recoilPose(this.kick, this.kickRoll, this.def.kick);
+      const raise = raisePose(this.raiseT);
+      const reload = this.reloading > 0
+        ? reloadPose(1 - Math.max(0, this.reloading) / this.def.reload)
+        : { gunDip: 0, gunPitch: 0 };
+      gun.rotation.x = rp.pitch + raise.pitch + reload.gunPitch;
+      gun.position.z += rp.back;
+      gun.position.y += rp.rise - raise.dip - reload.gunDip;
+      this._kickRollPose = rp.roll + raise.roll;
     }
     if (g.input.pressed('KeyI') && !this.reloading) this.inspect();
     const arms = this.vm.userData.arms;
@@ -198,6 +223,7 @@ export class WeaponSystem {
         moving: (g.player._speed || 0) > 1.2 && g.player.onGround,
         sprint: g.player.sprint && (g.player._speed || 0) > 3.5,
         ads: this.ads,
+        kickRoll: this._kickRollPose || 0,
         reload: this.reloading > 0 ? 1 - this.reloading / this.def.reload : -1,
         motion: !!g.settings.motion,
       });
@@ -220,10 +246,12 @@ export class WeaponSystem {
     this.recoilDebt += climb * 0.55;
     g.player.yaw += rec[0] * 0.05 * this.def.kick;
     this.kick = 1;
-    g.player.fovPunch = 1.6;
+    this.kickRoll = rec[0] < 0 ? -1 : 1;
+    const cine = g.qualityProfile?.cinematic ?? 1;
+    if (g.settings.motion && !g.settings.reducedFx) g.player.fovPunch = 1.6 * this.def.kick * cine;
     g.audio?.gun(this.def.type, g.player.pos, this.def.silent ? 0.28 : 1);
-    g.fx.muzzle(g.camera, this.def.type);
-    g.player.addTrauma?.(0.08 + this.def.kick * 0.1);
+    g.fx.muzzle(g.camera, this.def.type, !!this.def.silent);
+    g.player.addTrauma?.((0.08 + this.def.kick * 0.1) * cine);
     g.neon?.react(g.player.pos, 0.6 + this.def.kick * 0.4);
     const pellets = this.def.pellets || 1;
     let hit = false;
@@ -253,8 +281,9 @@ export class WeaponSystem {
       end = npcHit.point;
       const head = npcHit.head;
       const dmg = this.def.damage * (head ? 1.8 : 1);
-      g.npcs.hurt(npcHit.npc, dmg, head);
-      g.hud.hitmarker(head);
+      const res = g.npcs.hurt(npcHit.npc, dmg, head);
+      g.hud.hitmarker(head, res === 'kill');
+      if (res === 'kill') g.hitstop?.(head);
       g.audio?.impact(true, end);
       g.fx.decal(end, npcHit.normal || this._dir.clone().negate(), true);
       g.fx.impact(end, npcHit.normal || this._dir.clone().negate(), true);
@@ -291,8 +320,9 @@ export class WeaponSystem {
     g.camera.getWorldPosition(this._origin);
     const hit = g.npcs.rayHit(this._origin, this._dir, KNIFE.range);
     if (hit) {
-      g.npcs.hurt(hit.npc, KNIFE.damage, false);
-      g.hud.hitmarker(false);
+      const res = g.npcs.hurt(hit.npc, KNIFE.damage, false, 'melee');
+      g.hud.hitmarker(false, res === 'kill');
+      if (res === 'kill') g.hitstop?.(false);
     }
   }
 }

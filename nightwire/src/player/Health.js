@@ -1,3 +1,5 @@
+import { damageBearing } from '../weapons/anim.mjs';
+
 export class Health {
   constructor(game) {
     this.game = game;
@@ -11,6 +13,8 @@ export class Health {
     this.regenDelay = 3.2;
     this.hurt = 1;
     this.game.audio?.hurt();
+    const srcPos = src?.mesh?.position || src?.pos || null;
+    if (srcPos) this.game.hud?.damageFrom(damageBearing(this.game.player.pos, this.game.player.yaw, srcPos));
     this.game.bus.emit('hurt', { n, src, hp: this.hp });
     if (this.hp <= 0) this.game.bus.emit('death');
   }

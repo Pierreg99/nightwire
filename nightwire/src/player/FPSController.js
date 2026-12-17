@@ -134,11 +134,13 @@ export class FPSController {
   }
 
   applyCamera(cam, dt, ads) {
+    // ads is the 0..1 blend from WeaponSystem (older callers may pass a boolean).
+    const adsK = typeof ads === 'number' ? Math.min(1, Math.max(0, ads)) : (ads ? 1 : 0);
     const eye = this.eyePos;
     const motion = !!this.game.settings.motion;
     const k = 1 - Math.exp(-10 * dt);
     const bobV = motion && this.onGround ? Math.sin(this.bob * 2) * 0.025 : 0;
-    const bobX = motion && this.onGround && !ads ? Math.sin(this.bob) * 0.018 : 0;
+    const bobX = motion && this.onGround ? Math.sin(this.bob) * 0.018 * (1 - adsK * 0.85) : 0;
     const land = motion ? this.landY : 0;
     cam.position.set(
       eye.x + this.right.x * bobX,
@@ -148,7 +150,7 @@ export class FPSController {
     // Strafe roll + sprint FOV ease in and out.
     const rollT = motion ? THREE.MathUtils.clamp(-(this._strafe || 0) * 0.0042, -0.022, 0.022) : 0;
     this.roll += (rollT - this.roll) * k;
-    const sprinting = this.sprint && (this._speed || 0) > 3.5 && !ads;
+    const sprinting = this.sprint && (this._speed || 0) > 3.5 && adsK < 0.4;
     this.sprintFov += ((sprinting && motion ? 7 : 0) - this.sprintFov) * (1 - Math.exp(-5 * dt));
 
     // Trauma shake: smooth pseudo-noise, amplitude ~ trauma², none without motion.
@@ -166,8 +168,10 @@ export class FPSController {
     cam.rotation.x = this.pitch + sx + land * 0.25;
     cam.rotation.z = this.roll + sz;
     const base = this.game.settings.fov;
-    const target = ads ? this.game.weapons.def.adsFov : base + this.sprintFov;
-    cam.fov = THREE.MathUtils.lerp(cam.fov, target + this.fovPunch, 1 - Math.exp(-12 * dt));
+    // FOV follows the ADS blend, so the zoom and the gun arrive together;
+    // sprint widens it, the shot punch adds a brief kick on top.
+    const target = THREE.MathUtils.lerp(base + this.sprintFov, this.game.weapons.def.adsFov, adsK);
+    cam.fov = THREE.MathUtils.lerp(cam.fov, target + this.fovPunch, 1 - Math.exp(-14 * dt));
     cam.updateProjectionMatrix();
   }
 }

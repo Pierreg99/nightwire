@@ -134,11 +134,14 @@ export class CombatFX {
     this.flashBase = 0.14;
   }
 
-  muzzle(cam, type = 'rifle') {
+  muzzle(cam, type = 'rifle', silent = false) {
     const m = MUZZLE[type] || MUZZLE.rifle;
-    this.muzzleT = type === 'shotgun' ? 0.06 : 0.045;
-    this.muzzleLight.intensity = m.light;
-    this.flashBase = m.flash;
+    const scale = (this.game.qualityProfile?.muzzle ?? 1) * (silent ? 0.22 : 1);
+    this.muzzleT = this.muzzleDur = type === 'shotgun' ? 0.06 : 0.045;
+    this.muzzlePeak = m.light * scale;
+    this.muzzleLight.intensity = this.muzzlePeak;
+    this.muzzleLight.distance = silent ? 2 : 6;
+    this.flashBase = m.flash * (silent ? 0.45 : 1);
     this.flashSpr.visible = true;
     this.flashSpr.material.rotation = Math.random() * Math.PI;
     this._eject();
@@ -194,15 +197,23 @@ export class CombatFX {
   }
 
   update(dt) {
+    // Impact particles: emitted on every hit, they have to integrate too.
+    this.sparks.update(dt, 9);
+    this.blood.update(dt, 7);
+    this.grit.update(dt, 11);
     this.muzzleT -= dt;
     if (this.muzzleT <= 0) {
       this.muzzleLight.intensity = 0;
       // Stays visible: toggling .visible on a light changes the light count and recompiles every
-    // lit shader on the next frame (a visible hitch on the first shot). Intensity 0 is free.
-    this.muzzleLight.visible = true;
+      // lit shader on the next frame (a visible hitch on the first shot). Intensity 0 is free.
+      this.muzzleLight.visible = true;
       this.flashSpr.visible = false;
     } else {
-      this.flashSpr.scale.setScalar(0.14 + this.muzzleT * 2.2);
+      // Flash + light fall off together instead of snapping off at full strength.
+      const k = this.muzzleT / (this.muzzleDur || 0.045);
+      this.muzzleLight.intensity = (this.muzzlePeak || 0) * k * k;
+      this.flashSpr.scale.setScalar(this.flashBase * (0.55 + 0.45 * k));
+      this.flashSpr.material.opacity = 0.35 + 0.65 * k;
     }
     for (let i = this.tracers.length - 1; i >= 0; i--) {
       this.tracers[i].t -= dt;

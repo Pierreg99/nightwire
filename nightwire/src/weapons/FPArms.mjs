@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { handGeometries, clothMaterial } from '../characters/HumanBody.mjs';
 import { fabricNormal } from '../characters/humanTextures.mjs';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { reloadPose } from './anim.mjs';
 
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
@@ -152,11 +153,11 @@ export class FPArms {
     this.vm.rotation.set(this.sway.y * 0.6 + this.sprintK * -0.12, this.sway.x * 0.8 + this.sprintK * 0.55, -this.sway.x * 0.5 + this.sprintK * 0.25);
 
     // reload / inspect gun motion (applied on top of the WeaponSystem kick)
-    let roll = 0; let pitch = 0; let yaw = 0;
+    let roll = st.kickRoll || 0; let pitch = 0; let yaw = 0;
     const r = st.reload;
     if (r >= 0) {
-      const e = Math.sin(Math.min(1, r) * Math.PI);
-      roll = 0.45 * e; pitch = 0.18 * e;
+      const pose = reloadPose(r);
+      roll += pose.gunRoll; pitch = pose.gunPitch * 0.4;
     }
     if (this.inspectT > 0) {
       this.inspectT -= dt;
@@ -184,7 +185,7 @@ export class FPArms {
     _a.fromArray(A.l);
     const mag = gun.getObjectByName('mag');
     if (r >= 0 && mag) {
-      const w = r < 0.25 ? r / 0.25 : r > 0.8 ? (1 - r) / 0.2 : 1;
+      const w = reloadPose(r).handK;
       _b.copy(mag.position).add(_a.set(-0.03, -0.03, 0.02));
       _a.fromArray(A.l).lerp(_b, Math.min(1, Math.max(0, w)));
     }

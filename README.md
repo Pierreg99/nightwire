@@ -30,7 +30,7 @@ All art, characters and audio are procedural or made for this project. No licens
 | ⏱️ | **WIRE RUN** · Time trial | 12 targets marked with magenta beams across the Hafen and the Neon-Strip. Clock runs from deploy. Hitting a civilian costs +5 s, going down +15 s. | All 12 targets down | Best time, GOLD ≤ 2:30 · SILVER ≤ 3:40 · BRONZE ≤ 5:20 |
 | 🌃 | **NIGHT SHIFT** · Free roam | No contract: the whole district, vehicles, phone, radio, NPCs and live Heat with every gun you own. | Pause → END SESSION | Most kills |
 
-Every run ends on a results card with grade (S–D, or the medal in WIRE RUN), kills, headshots, accuracy and time, then pays out **XP** (levels) and **credits** (armory).
+Every run ends on a results card with grade (S–D, or the medal in WIRE RUN), kills, headshots, accuracy and time, then pays out **XP** (levels) and **credits** (armory). Every run also carries **two side contracts** — optional objectives like VISOR WORK (5 headshots), KNOT TIED (3 frag kills) or CLEAN HANDS (clear with no penalties) — rotated per run, tracked on the HUD line under the objective, and paid as bonus XP/credits on the results card.
 
 <table>
 <tr>
@@ -42,6 +42,15 @@ Every run ends on a results card with grade (S–D, or the medal in WIRE RUN), k
 <td width="50%"><img src="docs/images/armory.jpg" alt="Armory with the new unlockable weapons"><br><sub><b>Armory</b> — unlock SPLICE-3, BRAKA-60 and HUSH-22, upgrade every gun in three tiers, carry more frags.</sub></td>
 </tr>
 </table>
+
+## Cinematic pass (unreleased, on `main` after review)
+
+A realism and gun-feel pass on top of 2.1.0 — no new release download yet:
+
+- **Graphics realism, tier-gated** (ULTRA → MOBILE / APK): wet and glossy surfaces get a stronger environment-reflection boost so neon pools on the street, every texture slot (normal/roughness/metalness, not just colour) gets the tier anisotropy, image-based lighting and sky sharpness follow the preset, and shadow softness is tuned per tier. ACES tone mapping, height fog, GTAO, bloom and lens rain from earlier passes stay.
+- **Shooting animation**: exponential recoil kick with pattern roll, staged reload (mag drops, hangs, seats with a tap; support hand follows), weapon-raise on switch, smooth ADS blend driving gun pose, spread and FOV together, muzzle flash and light that fall off together (dimmer for the suppressed HUSH-22), and impact particles that now actually integrate.
+- **Cinematic feedback**: brief hitstop on kills (a touch longer on headshots), kill hitmarker distinct from the hit/headshot markers, directional damage arc, sprint/ADS FOV — all scaled by quality tier and off with motion off / reduced FX.
+- **Side contracts**: two rotating optional objectives per run in every mode (see Game modes), with HUD progress, completion toast and bonus payout on the results card.
 
 ## Arsenal
 
@@ -77,8 +86,12 @@ From wave 4 enemy HP grows 6 % per wave. All of them hunt you around cover inste
 
 <table>
 <tr>
-<td width="62%"><img src="docs/images/phone-play.jpg" alt="Phone landscape: BLACKOUT with the touch layout"><br><sub>Phone landscape (Pixel 7 emulation) — BLACKOUT with the touch layout, FRG button and the wave line under the objective.</sub></td>
-<td width="38%"><img src="docs/images/tablet-menu.jpg" alt="Tablet menu"><br><sub>Tablet (iPad emulation) — the menu with all four modes.</sub></td>
+<td width="50%"><img src="docs/images/phone-menu.jpg" alt="Phone landscape menu with the four mode cards"><br><sub>Phone landscape menu — the four mode cards and DEPLOY fit one screen, profile strip on top.</sub></td>
+<td width="50%"><img src="docs/images/phone-play.jpg" alt="Phone landscape: BLACKOUT with the touch layout"><br><sub>Phone landscape (Pixel 7 emulation) — BLACKOUT with the touch layout, FRG button and the wave line under the objective.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/tablet-menu.jpg" alt="Tablet menu"><br><sub>Tablet (iPad emulation) — the menu with all four modes.</sub></td>
+<td width="50%"><sub>All screenshots on this page are real frames from the v2.1.0 build (headless Chrome, software rendering, scripted aim/positioning). The cinematic pass below is unreleased and has no new captures yet — its screenshots will replace these once it is built and shot on a real run.</sub></td>
 </tr>
 </table>
 
@@ -156,7 +169,7 @@ nightwire/
 - The Android APK is **debug-signed**. Android refuses to update an install signed with a different key: uninstall an older NIGHTWIRE first (local progress on that device is lost).
 - Windows builds are unsigned and were built on Linux (wine); they were not started on a real Windows machine for this release.
 - Textures are procedural; a few optional photo textures (`/assets/tex/*.jpg`) are not in the repo and fall back to the procedural versions.
-- Screenshots in this README are real frames from the game (headless Chrome, software rendering), captured with scripted aim/positioning.
+- Screenshots in this README are real frames from the v2.1.0 game (headless Chrome, software rendering), captured with scripted aim/positioning. The unreleased cinematic pass has no captures yet; none are faked.
 
 ## Changelog
 
