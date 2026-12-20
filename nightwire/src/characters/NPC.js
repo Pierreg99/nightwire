@@ -171,7 +171,7 @@ export class NPCSystem {
       n.alive = false;
       n.mesh.userData.yawQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), n.yaw);
       n.mesh.userData.floorY = n.mesh.position.y;
-      n.anim.die(dir);
+      n.anim.die(dir, head);
       this.game.hud.kill(`${n.dummy ? 'TARGET' : n.type.toUpperCase()}${head ? '  HS' : ''}`);
       this.game.audio?.kill();
       this.game.story?.onKill(n);
@@ -296,6 +296,7 @@ export class NPCSystem {
     dir.x += (Math.random() - 0.5) * 0.12 * spread;
     dir.y += (Math.random() - 0.5) * 0.08 * spread;
     dir.normalize();
+    n.anim?.fireKick?.();
     this.game.fx.tracer(origin, origin.clone().addScaledVector(dir, 40));
     this.game.audio?.gun('smg', n.mesh.position, 0.45);
     const p = this.game.player.eyePos;

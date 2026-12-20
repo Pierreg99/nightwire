@@ -4,8 +4,8 @@ import { applyUpgrades, fragCapacity } from '../modes/progression.mjs';
 import { pullTrigger } from './trigger.js';
 import { makeViewmodel, makeGun, applyViewSkin } from './Viewmodel.js';
 import { LOOK } from '../fx/look.mjs';
-import { adsStep, reloadPose, recoilPose, raisePose, sprintPose } from './anim.mjs';
-import { sprintReady, sprintSpreadScale, movementSpreadScale, damageAtRange, recoilRecovery, recoverShareFor } from './handling.mjs';
+import { adsStep, reloadPose, recoilPose, raisePose, sprintPose, slidePose, throwPose } from './anim.mjs';
+import { sprintReady, sprintSpreadScale, movementSpreadScale, reloadDuration, damageAtRange, recoilRecovery, recoverShareFor } from './handling.mjs';
 
 export class WeaponSystem {
   constructor(game) {
@@ -22,6 +22,9 @@ export class WeaponSystem {
     this.burstLeft = 0;
     this.cooldown = 0;
     this.reloading = 0;
+    this.reloadDur = 1.6;
+    this.reloadEmpty = false;
+    this.throwT = 0;
     this.recoilI = 0;
     this.ads = false;
     this.adsBlend = 0; // 0 hip → 1 sights, drives gun pose, spread and FOV
@@ -82,6 +85,7 @@ export class WeaponSystem {
     this.def = this.defs[this.index];
     this.burstLeft = 0;
     this.reloading = 0;
+    this.reloadEmpty = false;
     this.recoilI = 0;
     this.raiseT = 0;
     this._magY = null;
@@ -113,6 +117,13 @@ export class WeaponSystem {
     this.frags = Math.min(this.fragMax + 2, this.frags + n);
   }
 
+  _startReload() {
+    this.reloadEmpty = this.mag.mag <= 0;
+    this.reloadDur = reloadDuration(this.def, this.reloadEmpty);
+    this.reloading = this.reloadDur;
+    this.game.audio?.reload();
+  }
+
   update(dt) {
     const g = this.game;
     if (g.player.inVehicle || g.mode !== 'play') {
@@ -139,10 +150,11 @@ export class WeaponSystem {
 
     // Sprinting carries the gun low: no ADS, and accuracy only returns as the
     // sprint-to-fire readiness curve (handling.mjs) climbs back to 1.
-    this._sprinting = !!(g.player.sprint && (g.player._speed || 0) > 3.5 && g.player.onGround);
+    this._sprinting = !!(g.player.sprint && (g.player._speed || 0) > 3.5 && g.player.onGround && (g.player.slideT || 0) <= 0);
     this._sinceSprint = this._sprinting ? 0 : this._sinceSprint + dt;
     this.sprintReady = sprintReady(this._sinceSprint, this.def);
-    this.ads = (g.input.ads || g.touchAds || g.input.padAds) && !this.reloading && !g.input.blocked && !this._sprinting;
+    this.throwT = Math.max(0, this.throwT - dt);
+    this.ads = (g.input.ads || g.touchAds || g.input.padAds) && !this.reloading && !g.input.blocked && !this._sprinting && this.throwT <= 0;
     this.adsBlend = adsStep(this.adsBlend, this.ads, dt);
     this.raiseT = Math.min(1, this.raiseT + dt / 0.28);
     this.cooldown = Math.max(0, this.cooldown - dt);
@@ -151,14 +163,15 @@ export class WeaponSystem {
     if (this.kick < 0.001) this.kick = 0;
     const spreadTarget = THREE.MathUtils.lerp(this.def.spreadHip, this.def.spreadAds, this.adsBlend)
       * sprintSpreadScale(this.sprintReady)
-      * movementSpreadScale(g.player._speed || 0, this.adsBlend, g.player.crouch);
+      * movementSpreadScale(g.player._speed || 0, this.adsBlend, g.player.crouch, !g.player.onGround);
     this.spread = THREE.MathUtils.lerp(this.spread, spreadTarget, 1 - Math.exp(-8 * dt));
+    const reloadProg = this.reloading > 0 ? 1 - Math.max(0, this.reloading) / (this.reloadDur || this.def.reload) : -1;
     if (this.reloading > 0) {
       this.reloading -= dt;
       const mag = this.vm.getObjectByName('mag');
       if (mag) {
-        // Staged reload: mag drops, hangs, seats with a tap (anim.mjs reloadPose).
-        const pose = reloadPose(1 - Math.max(0, this.reloading) / this.def.reload);
+        // Staged reload: mag drops, hangs, seats with a tap (empty adds bolt-rack).
+        const pose = reloadPose(reloadProg, this.reloadEmpty);
         if (this._magY == null) this._magY = mag.position.y;
         mag.position.y = this._magY - pose.magDrop * 0.19;
         mag.rotation.x = pose.magTilt;
@@ -168,13 +181,13 @@ export class WeaponSystem {
         const take = Math.min(need, this.mag.reserve);
         this.mag.mag += take;
         this.mag.reserve -= take;
+        this.reloadEmpty = false;
         if (mag) { mag.position.y = this._magY ?? -0.1; mag.rotation.x = 0; }
       }
     }
-    if ((g.input.pressed('KeyR') || g.touchReload) && this.mag.mag < this.def.mag && this.mag.reserve > 0) {
-      this.reloading = this.def.reload;
+    if ((g.input.pressed('KeyR') || g.touchReload) && this.reloading <= 0 && this.mag.mag < this.def.mag && this.mag.reserve > 0) {
       g.touchReload = false;
-      g.audio?.reload();
+      this._startReload();
     }
 
     this.meleeT = Math.max(0, this.meleeT - dt);
@@ -204,7 +217,7 @@ export class WeaponSystem {
       if (this.burstLeft <= 0) this.cooldown += this.def.burstGap || 0.25;
     } else if (firing && this.cooldown <= 0 && this.reloading <= 0) {
       if (this.mag.mag <= 0) {
-        if (this.mag.reserve > 0) { this.reloading = this.def.reload; g.audio?.reload(); }
+        if (this.mag.reserve > 0) this._startReload();
         else g.audio?.dry();
       } else this.shoot();
     }
@@ -212,19 +225,22 @@ export class WeaponSystem {
     const hip = new THREE.Vector3(0.15, -0.14, -0.46);
     const ads = new THREE.Vector3(0.0, -0.145, -0.32);
     const gun = this.vm.getObjectByName('gun');
+    const throwProg = this.throwT > 0 ? 1 - this.throwT / 0.42 : -1;
     if (gun) {
       const target = hip.lerp(ads, this.adsBlend);
       gun.position.lerp(target, 1 - Math.exp(-18 * dt));
       const rp = recoilPose(this.kick, this.kickRoll, this.def.kick);
       const raise = raisePose(this.raiseT);
       const sprint = sprintPose(this._sprinting ? 1 : 1 - this.sprintReady);
-      const reload = this.reloading > 0
-        ? reloadPose(1 - Math.max(0, this.reloading) / this.def.reload)
-        : { gunDip: 0, gunPitch: 0 };
-      gun.rotation.x = rp.pitch + raise.pitch + reload.gunPitch + sprint.pitch;
-      gun.position.z += rp.back;
-      gun.position.y += rp.rise - raise.dip - reload.gunDip - sprint.dip;
-      this._kickRollPose = rp.roll + raise.roll + sprint.roll;
+      const slide = slidePose(g.player.slideBlend || 0);
+      const thr = throwProg >= 0 ? throwPose(throwProg) : { dip: 0, pitch: 0, roll: 0 };
+      const reload = reloadProg >= 0
+        ? reloadPose(reloadProg, this.reloadEmpty)
+        : { gunDip: 0, gunPitch: 0, boltBack: 0 };
+      gun.rotation.x = rp.pitch + raise.pitch + reload.gunPitch + sprint.pitch + slide.pitch + thr.pitch;
+      gun.position.z += rp.back + (reload.boltBack || 0);
+      gun.position.y += rp.rise - raise.dip - reload.gunDip - sprint.dip - slide.dip - thr.dip;
+      this._kickRollPose = rp.roll + raise.roll + sprint.roll + slide.roll * (1 - this.adsBlend * 0.65) + thr.roll;
     }
     if (g.input.pressed('KeyI') && !this.reloading) this.inspect();
     const arms = this.vm.userData.arms;
@@ -233,11 +249,14 @@ export class WeaponSystem {
         dt,
         look: g.player.lookDelta || { x: 0, y: 0 },
         bob: g.player.bob,
-        moving: (g.player._speed || 0) > 1.2 && g.player.onGround,
+        moving: (g.player._speed || 0) > 1.2 && g.player.onGround && (g.player.slideT || 0) <= 0,
         sprint: g.player.sprint && (g.player._speed || 0) > 3.5,
         ads: this.ads,
+        adsBlend: this.adsBlend,
         kickRoll: this._kickRollPose || 0,
-        reload: this.reloading > 0 ? 1 - this.reloading / this.def.reload : -1,
+        reload: reloadProg,
+        reloadEmpty: this.reloadEmpty,
+        throwT: throwProg,
         motion: !!g.settings.motion,
       });
     }
@@ -316,6 +335,7 @@ export class WeaponSystem {
     if (this.frags <= 0) { g.hud.notify('NO FRAGS'); g.audio?.dry(); return; }
     if (!g.grenades) return;
     this.frags -= 1;
+    this.throwT = 0.42;
     g.camera.getWorldDirection(this._dir);
     g.camera.getWorldPosition(this._origin);
     g.grenades.throw(this._origin.clone().addScaledVector(this._dir, 0.5), this._dir.clone());

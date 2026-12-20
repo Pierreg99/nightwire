@@ -18,19 +18,22 @@ export function adsStep(blend, ads, dt, rate = 11) {
  * Staged reload pose for progress t in [0,1]:
  * mag drops out (0–0.3), hangs while the support hand works (0.3–0.65),
  * seats with a small overshoot tap (0.65–0.9), gun settles (0.9–1).
+ * Empty reloads (empty=true) add a bolt-rack / slide-release impulse in 0.80–0.96.
  * Returns offsets the viewmodel applies on top of its hip/ADS pose.
  */
-export function reloadPose(t) {
+export function reloadPose(t, empty = false) {
   const x = clamp01(t);
   const drop = x < 0.3 ? smooth(x / 0.3) : x < 0.65 ? 1 : 1 - smooth((x - 0.65) / 0.25);
   const seat = x > 0.82 && x < 1 ? Math.sin(((x - 0.82) / 0.18) * Math.PI) : 0;
+  const rack = empty && x > 0.8 && x < 0.96 ? Math.sin(((x - 0.8) / 0.16) * Math.PI) : 0;
   const envelope = Math.sin(x * Math.PI);
   return {
     magDrop: drop, // 0 seated → 1 fully out
     magTilt: drop * 0.35,
-    gunDip: envelope * 0.028 + seat * 0.006,
-    gunPitch: envelope * 0.16 - seat * 0.05,
-    gunRoll: envelope * 0.42,
+    gunDip: envelope * 0.028 + seat * 0.006 + rack * 0.009,
+    gunPitch: envelope * 0.16 - seat * 0.05 - rack * 0.11,
+    gunRoll: envelope * 0.42 + rack * 0.18,
+    boltBack: rack * 0.026,
     handK: x < 0.25 ? smooth(x / 0.25) : x > 0.8 ? 1 - smooth((x - 0.8) / 0.2) : 1,
   };
 }
@@ -44,7 +47,7 @@ export function recoilPose(kick, rollSign = 1, strength = 1) {
   const k = clamp01(kick);
   const e = k * k * (3 - 2 * k);
   return {
-    pitch: -e * 0.34 * strength,
+    pitch: e === 0 ? 0 : -e * 0.34 * strength, // avoid -0 at rest
     roll: e * 0.07 * strength * (rollSign < 0 ? -1 : 1),
     back: e * 0.045 * strength,
     rise: e * 0.012 * strength,
@@ -55,6 +58,33 @@ export function recoilPose(kick, rollSign = 1, strength = 1) {
 export function raisePose(t) {
   const x = smooth(t);
   return { dip: (1 - x) * 0.16, pitch: (1 - x) * 0.55, roll: (1 - x) * 0.18 };
+}
+
+/**
+ * Tactical slide weapon cant: amount 0 (upright) → 1 (full slide).
+ * Cants the gun inward and slightly lowers it so hip/ADS shots during a slide
+ * feel grounded and cinematic without blocking the sightline.
+ */
+export function slidePose(amount) {
+  const a = clamp01(amount);
+  const e = a * a * (3 - 2 * a);
+  return { dip: e * 0.045, pitch: e * 0.09, roll: e * 0.34 };
+}
+
+/**
+ * Grenade throw viewmodel impulse: t in [0,1] over the ~0.42s throw arc.
+ * Gun dips and twists aside while the support hand flicks the KNOT frag out.
+ */
+export function throwPose(t) {
+  const x = clamp01(t);
+  const e = Math.sin(x * Math.PI);
+  const flick = x > 0.35 && x < 0.75 ? Math.sin(((x - 0.35) / 0.4) * Math.PI) : 0;
+  return {
+    dip: e * 0.11,
+    pitch: e * 0.32 - flick * 0.18,
+    roll: -e * 0.38,
+    handOut: flick,
+  };
 }
 
 /**

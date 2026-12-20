@@ -8,9 +8,10 @@ import {
 import { WEAPONS, FRAG, fireLabel } from '../weapons/defs.js';
 import { pullTrigger } from '../weapons/trigger.js';
 import { SIDE_CONTRACTS, contractsForMode, contractProgress, evaluateContracts, contractLine } from './contracts.mjs';
-import { adsStep, reloadPose, recoilPose, raisePose, hitstopSeconds, damageBearing, sprintPose } from '../weapons/anim.mjs';
+import { adsStep, reloadPose, recoilPose, raisePose, hitstopSeconds, damageBearing, sprintPose, slidePose, throwPose } from '../weapons/anim.mjs';
 import { createCombo, comboKill, comboExpire, comboReset, comboLine, multiplierFor, labelFor, streakReward, STREAK_WINDOW } from './combo.mjs';
-import { handlingFor, sprintReady, sprintSpreadScale, adsMoveScale, movementSpreadScale, damageAtRange, recoilRecovery, recoverShareFor } from '../weapons/handling.mjs';
+import { handlingFor, sprintReady, sprintSpreadScale, adsMoveScale, movementSpreadScale, reloadDuration, damageAtRange, recoilRecovery, recoverShareFor } from '../weapons/handling.mjs';
+import { Stance } from '../player/Stance.js';
 import { flinchFor, suppressStep, aimFactor, fireDelayScale, spreadScale, moveScale } from '../characters/reactions.mjs';
 
 let n = 0;
@@ -291,10 +292,10 @@ ok('weapon handling feel', () => {
   assert.equal(sprintSpreadScale(1), 1);
   assert.ok(Math.abs(sprintSpreadScale(0) - 2.9) < 1e-9);
   assert.equal(adsMoveScale(0, dmr), 1, 'hip movement is unscaled');
-  assert.equal(adsMoveScale(1, dmr), 0.42);
+  assert.ok(Math.abs(adsMoveScale(1, dmr) - 0.42) < 1e-9);
   assert.ok(adsMoveScale(1, smg) > adsMoveScale(1, dmr), 'SMG stays mobile in ADS');
   assert.equal(movementSpreadScale(0, 0, false), 1, 'standing still is the authored baseline');
-  assert.equal(movementSpreadScale(0, 0, true), 0.82, 'crouch steadies');
+  assert.ok(Math.abs(movementSpreadScale(0, 0, true) - 0.82) < 1e-9, 'crouch steadies');
   assert.ok(movementSpreadScale(6.15, 0, false) > 1.5, 'sprint hip-fire blooms');
   assert.ok(movementSpreadScale(6.15, 1, false) < movementSpreadScale(6.15, 0, false), 'ADS steadies movement');
   assert.equal(damageAtRange(rifle.damage, 10, rifle), rifle.damage, 'full damage up close');
@@ -333,4 +334,23 @@ ok('enemy reactions', () => {
   assert.ok(Math.abs(moveScale(0, 1) - 0.65) < 1e-9);
 });
 
-console.log('modes + armory + weapons + contracts + anim + combo + handling + reactions self-test ok (' + n + ' groups)');
+ok('v2.2 realism: slide, throw, tactical/empty reload, airborne spread, stance', () => {
+  const rifle = WEAPONS.find((w) => w.id === 'rh47');
+  assert.equal(slidePose(0).dip, 0);
+  assert.ok(slidePose(1).roll > 0.3 && slidePose(1).dip > 0, 'slide cants and lowers gun');
+  assert.equal(throwPose(0).dip, 0);
+  assert.ok(throwPose(0.55).handOut > 0.8 && throwPose(0.55).dip > 0.08, 'frag throw flicks hand and dips gun');
+  assert.ok(reloadPose(0.88, true).boltBack > 0.02, 'empty reload racks bolt');
+  assert.equal(reloadPose(0.88, false).boltBack, 0, 'tactical reload skips bolt rack');
+  assert.ok(reloadDuration(rifle, false) < reloadDuration(rifle, true), 'tactical reload is faster than empty');
+  assert.ok(movementSpreadScale(0, 0, false, true) > 1.5, 'airborne hip-fire blooms');
+  assert.ok(movementSpreadScale(0, 1, false, true) < movementSpreadScale(0, 0, false, true), 'ADS tempers airborne bloom');
+  const st = new Stance();
+  st.set(true);
+  st.update(0.05, false);
+  assert.ok(st.height < 1.72 && st.height > 1.18, 'crouch interpolates smoothly instead of snapping');
+  for (let i = 0; i < 40; i++) st.update(0.05, true);
+  assert.ok(st.eye < 0.92 && st.slideBlend > 0.95, 'slide lowers eye smoothly');
+});
+
+console.log('modes + armory + weapons + contracts + anim + combo + handling + reactions + realism self-test ok (' + n + ' groups)');

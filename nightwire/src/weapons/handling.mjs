@@ -1,9 +1,10 @@
 /**
  * NIGHTWIRE — weapon handling feel (pure, no DOM, no three.js).
- * Sprint-to-fire readiness, ADS movement, movement spread, damage falloff and
- * recoil recovery, derived per weapon class so an SMG snaps up fast and stays
- * mobile while the marksman rifle is deliberate. WeaponSystem and
- * FPSController read these curves; the node self-tests pin them.
+ * Sprint-to-fire readiness, ADS movement, movement/airborne spread, tactical vs
+ * empty reload timing, damage falloff and recoil recovery, derived per weapon
+ * class so an SMG snaps up fast and stays mobile while the marksman rifle is
+ * deliberate. WeaponSystem and FPSController read these curves; the node
+ * self-tests pin them.
  */
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -52,14 +53,27 @@ export function adsMoveScale(adsBlend, def) {
 }
 
 /**
- * Spread multiplier from movement. Walking hip-fire blooms, ADS steadies most
- * of it, crouching steadies a little more. Standing still is always 1 (or
- * 0.82 crouched), so the authored spread values stay the baseline.
+ * Spread multiplier from movement, stance and airborne state.
+ * Walking hip-fire blooms, ADS steadies most of it, crouching steadies a little
+ * more, and jumping/falling blooms spread until feet touch down again.
+ * Standing still on the ground is always 1 (or 0.82 crouched).
  */
-export function movementSpreadScale(speed, adsBlend = 0, crouch = false) {
+export function movementSpreadScale(speed, adsBlend = 0, crouch = false, airborne = false) {
+  const ads = clamp01(adsBlend);
   const moving = Math.min(0.9, Math.max(0, (speed || 0) - 1.2) * 0.12);
-  const scale = 1 + moving * (1 - clamp01(adsBlend) * 0.75);
-  return crouch ? scale * 0.82 : scale;
+  let scale = 1 + moving * (1 - ads * 0.75);
+  if (crouch && !airborne) scale *= 0.82;
+  if (airborne) scale *= (1.65 - ads * 0.37);
+  return scale;
+}
+
+/**
+ * Tactical vs empty reload duration: reloading with a round still chambered
+ * skips the bolt/slide rack and finishes 18% faster.
+ */
+export function reloadDuration(def, isEmpty = true) {
+  const base = Math.max(0.4, def?.reload || 1.6);
+  return isEmpty ? base : +(base * 0.82).toFixed(3);
 }
 
 /** Damage at distance: full inside falloffStart, linear down to falloffEnd. */

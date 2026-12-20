@@ -5,7 +5,7 @@
 <p align="center">
   <b>Tactical first-person shooter in a rain-soaked night city.</b><br>
   Neo-Duisburg, Rhein-Ruhr district · Three.js + Vite · Browser, Windows, Linux, Android<br>
-  <a href="https://github.com/Pierreg99/nightwire/releases/latest"><b>Download v2.1.0</b></a> ·
+  <a href="https://github.com/Pierreg99/nightwire/releases/latest"><b>Download v2.2.0</b></a> ·
   <a href="#game-modes">Modes</a> ·
   <a href="#arsenal">Arsenal</a> ·
   <a href="#controls">Controls</a> ·
@@ -45,7 +45,7 @@ Every run ends on a results card with grade (S–D, or the medal in WIRE RUN), k
 
 ## Cinematic pass (unreleased, on `main` after review)
 
-A realism and gun-feel pass on top of 2.1.0 — no new release download yet:
+A realism and gun-feel pass on top of 2.2.0 — no new release download yet:
 
 - **Graphics realism, tier-gated** (ULTRA → MOBILE / APK): wet and glossy surfaces get a stronger environment-reflection boost so neon pools on the street, every texture slot (normal/roughness/metalness, not just colour) gets the tier anisotropy, image-based lighting and sky sharpness follow the preset, and shadow softness is tuned per tier. ACES tone mapping, height fog, GTAO, bloom and lens rain from earlier passes stay.
 - **Shooting animation**: exponential recoil kick with pattern roll, staged reload (mag drops, hangs, seats with a tap; support hand follows), weapon-raise on switch, smooth ADS blend driving gun pose, spread and FOV together, muzzle flash and light that fall off together (dimmer for the suppressed HUSH-22), and impact particles that now actually integrate.
@@ -101,11 +101,24 @@ From wave 4 enemy HP grows 6 % per wave. All of them hunt you around cover inste
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/tablet-menu.jpg" alt="Tablet menu"><br><sub>Tablet (iPad emulation) — the menu with all four modes.</sub></td>
-<td width="50%"><sub>All screenshots on this page are real frames from the v2.1.0 build (headless Chrome, software rendering, scripted aim/positioning). The cinematic pass below is unreleased and has no new captures yet — its screenshots will replace these once it is built and shot on a real run.</sub></td>
+<td width="50%"><img src="docs/images/v22-docks-rain.jpg" alt="v2.2.0 rainy docks with wet asphalt reflections and neon fog"><br><sub>v2.2.0 realism pass — rainy Hafen docks with wet-asphalt specular response, soft raindrop ground glints, volumetric light shafts and dynamic lighting.</sub></td>
 </tr>
 </table>
 
 The touch cluster only shows during a run, so the menu cards are always tappable. Phones in landscape get a compact menu. Touch tracks every finger separately (stick, look pad and FIRE at once).
+
+## v2.2.0 Realism & Handling Highlights
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/v22-blackout.jpg" alt="v2.2.0 BLACKOUT survival with side contracts and wet reflections"><br><sub>BLACKOUT (v2.2.0) — rotating side contracts on HUD, wet-street neon reflections and soft raindrop splashes.</sub></td>
+<td width="50%"><img src="docs/images/v22-viewmodel.jpg" alt="v2.2.0 first-person hands and weapon viewmodel"><br><sub>First-person viewmodel — smooth ADS blend, idle breathing sway, staged tactical/empty reload, tactical slide cant and KNOT frag throw motion.</sub></td>
+</tr>
+</table>
+
+- **Shooting & movement:** smooth crouch transition, tactical slide (`Shift + C`), per-class sprint-to-fire readiness, movement & airborne spread bloom, tactical (18 % faster) vs. empty bolt-rack reload, recoil recovery, and bouncing 3-axis brass casings.
+- **Animation:** smooth NPC locomotion blending, enemy flinch/stagger/suppression, NPC firing recoil kick, and four seeded death-fall poses with headshot snap-back.
+- **Combos & contracts:** 4.5 s kill-streak combo chain (1.25×–3× score) and 16 rotating side contracts across all four modes.
 
 ## Controls
 
@@ -121,7 +134,7 @@ The touch cluster only shows during a run, so the menu cards are always tappable
 | Switch weapon | 1–8 / wheel | LB / RB | WPN |
 | Throw KNOT frag | **Q** | **D-pad up** | **FRG** |
 | Melee | G / V | R3 | — |
-| Sprint / crouch / jump | Shift / C / Space | L3 / B / A | stick / CR / JMP |
+| Sprint / crouch / slide / jump | Shift / C / Shift+C / Space | L3 / B / L3+B / A | stick / CR / JMP |
 | Interact, vehicles | F | Y | F / VEH |
 | Phone | Tab | Back | PH |
 | Pause, settings, END SESSION | Esc | Start | II |
@@ -132,12 +145,12 @@ More (editors, graphics presets, accessibility): [nightwire/README.md](nightwire
 
 | Platform | File | Notes |
 |---|---|---|
-| Windows x64 | [`nightwire-2.1.0-win-x64-setup.exe`](https://github.com/Pierreg99/nightwire/releases/download/v2.1.0/nightwire-2.1.0-win-x64-setup.exe) | Installer (choose folder, desktop shortcut). Not code-signed: SmartScreen will warn → *More info → Run anyway*. |
-| Windows x64 | [`nightwire-2.1.0-win-x64-portable.exe`](https://github.com/Pierreg99/nightwire/releases/download/v2.1.0/nightwire-2.1.0-win-x64-portable.exe) | No install, just run. Not code-signed. |
-| Linux x64 | [`nightwire-2.1.0-linux-x86_64.AppImage`](https://github.com/Pierreg99/nightwire/releases/download/v2.1.0/nightwire-2.1.0-linux-x86_64.AppImage) | `chmod +x` and run. |
-| Linux x64 | [`nightwire-2.1.0-linux-amd64.deb`](https://github.com/Pierreg99/nightwire/releases/download/v2.1.0/nightwire-2.1.0-linux-amd64.deb) | `sudo apt install ./nightwire-2.1.0-linux-amd64.deb` |
-| Android 7+ | [`nightwire-2.1.0-debug.apk`](https://github.com/Pierreg99/nightwire/releases/download/v2.1.0/nightwire-2.1.0-debug.apk) | Debug-signed APK for sideloading (allow "install unknown apps"). Not for the Play Store. |
-| All | [`SHA256SUMS.txt`](https://github.com/Pierreg99/nightwire/releases/download/v2.1.0/SHA256SUMS.txt) | `sha256sum -c SHA256SUMS.txt` |
+| Windows x64 | [`nightwire-2.2.0-win-x64-setup.exe`](https://github.com/Pierreg99/nightwire/releases/download/v2.2.0/nightwire-2.2.0-win-x64-setup.exe) | Installer (choose folder, desktop shortcut). Not code-signed: SmartScreen will warn → *More info → Run anyway*. |
+| Windows x64 | [`nightwire-2.2.0-win-x64-portable.exe`](https://github.com/Pierreg99/nightwire/releases/download/v2.2.0/nightwire-2.2.0-win-x64-portable.exe) | No install, just run. Not code-signed. |
+| Linux x64 | [`nightwire-2.2.0-linux-x86_64.AppImage`](https://github.com/Pierreg99/nightwire/releases/download/v2.2.0/nightwire-2.2.0-linux-x86_64.AppImage) | `chmod +x` and run. |
+| Linux x64 | [`nightwire-2.2.0-linux-amd64.deb`](https://github.com/Pierreg99/nightwire/releases/download/v2.2.0/nightwire-2.2.0-linux-amd64.deb) | `sudo apt install ./nightwire-2.2.0-linux-amd64.deb` |
+| Android 7+ | [`nightwire-2.2.0-debug.apk`](https://github.com/Pierreg99/nightwire/releases/download/v2.2.0/nightwire-2.2.0-debug.apk) | Debug-signed APK for sideloading (allow "install unknown apps"). Not for the Play Store. |
+| All | [`SHA256SUMS.txt`](https://github.com/Pierreg99/nightwire/releases/download/v2.2.0/SHA256SUMS.txt) | `sha256sum -c SHA256SUMS.txt` |
 
 Or play in the browser from source (below). The desktop builds run fully offline.
 
@@ -179,7 +192,7 @@ nightwire/
 - The Android APK is **debug-signed**. Android refuses to update an install signed with a different key: uninstall an older NIGHTWIRE first (local progress on that device is lost).
 - Windows builds are unsigned and were built on Linux (wine); they were not started on a real Windows machine for this release.
 - Textures are procedural; a few optional photo textures (`/assets/tex/*.jpg`) are not in the repo and fall back to the procedural versions.
-- Screenshots in this README are real frames from the v2.1.0 game (headless Chrome, software rendering), captured with scripted aim/positioning. The unreleased cinematic pass has no captures yet; none are faked.
+- Screenshots in this README are real frames from the v2.1.0 and v2.2.0 builds (headless Chrome, SwiftShader software rendering); none are faked. On a dedicated GPU the game renders at higher frame rates and sharper post-processing.
 
 ## Changelog
 

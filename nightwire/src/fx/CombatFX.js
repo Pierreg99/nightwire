@@ -160,7 +160,8 @@ export class CombatFX {
     const vel = right.multiplyScalar(2.4 + Math.random());
     vel.y += 1.6;
     this.game.scene.add(m);
-    this.casings.push({ mesh: m, vel, t: 0.7 });
+    const spin = new THREE.Vector3(10 + Math.random() * 8, 6 + Math.random() * 8, 8 + Math.random() * 8);
+    this.casings.push({ mesh: m, vel, spin, t: 0.85, bounces: 0 });
     const casingCap = Math.max(6, Math.round(particleBudget(this.game.qualityProfile, false) / 9));
     while (this.casings.length > casingCap) {
       const old = this.casings.shift();
@@ -229,12 +230,27 @@ export class CombatFX {
         this.tracers.splice(i, 1);
       }
     }
+    const col = this.game.world?.collision;
     for (let i = this.casings.length - 1; i >= 0; i--) {
       const c = this.casings[i];
       c.t -= dt;
       c.vel.y -= 18 * dt;
       c.mesh.position.addScaledVector(c.vel, dt);
-      c.mesh.rotation.x += dt * 12;
+      if (c.spin) {
+        c.mesh.rotation.x += dt * c.spin.x;
+        c.mesh.rotation.y += dt * c.spin.y;
+        c.mesh.rotation.z += dt * c.spin.z;
+      } else {
+        c.mesh.rotation.x += dt * 12;
+      }
+      const fy = col ? col.floorY(c.mesh.position.x, c.mesh.position.z, c.mesh.position.y + 0.3) : 0;
+      if (c.mesh.position.y <= fy + 0.015 && c.vel.y < 0) {
+        c.mesh.position.y = fy + 0.015;
+        c.vel.y = -c.vel.y * 0.36;
+        c.vel.x *= 0.62; c.vel.z *= 0.62;
+        if (c.spin) c.spin.multiplyScalar(0.55);
+        c.bounces = (c.bounces || 0) + 1;
+      }
       if (c.t <= 0) {
         this.game.scene.remove(c.mesh);
         this.casings.splice(i, 1);
