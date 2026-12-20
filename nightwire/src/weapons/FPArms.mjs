@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { handGeometries, clothMaterial } from '../characters/HumanBody.mjs';
 import { fabricNormal } from '../characters/humanTextures.mjs';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { reloadPose } from './anim.mjs';
+import { reloadPose, throwPose } from './anim.mjs';
 
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
@@ -143,12 +143,16 @@ export class FPArms {
     this.sway.x += this.swayV.x * dt;
     this.sway.y += this.swayV.y * dt;
     this.sprintK += ((st.sprint && !st.ads && st.reload < 0 ? 1 : 0) - this.sprintK) * (1 - Math.exp(-8 * dt));
-    const adsK = st.ads ? 0.25 : 1;
+    const adsB = typeof st.adsBlend === 'number' ? Math.min(1, Math.max(0, st.adsBlend)) : (st.ads ? 1 : 0);
+    const adsK = 1 - adsB * 0.78;
 
-    // figure-8 bob + idle breathing
+    // figure-8 bob + organic dual-frequency idle breathing (tightens in ADS)
+    const now = performance.now() * 0.001;
     const bob = motion && st.moving ? st.bob : 0;
-    const bx = Math.sin(bob) * 0.012 * adsK;
-    const by = -Math.abs(Math.cos(bob)) * 0.01 * adsK + Math.sin(performance.now() * 0.0012) * 0.0015;
+    const breathX = Math.sin(now * 0.85) * 0.0018 * adsK;
+    const breathY = Math.sin(now * 1.7) * 0.0022 * adsK;
+    const bx = Math.sin(bob) * 0.012 * adsK + breathX;
+    const by = -Math.abs(Math.cos(bob)) * 0.01 * adsK + breathY;
     this.vm.position.set(bx + this.sway.x * 0.25, by + this.sway.y * 0.2 - this.sprintK * 0.03, 0);
     this.vm.rotation.set(this.sway.y * 0.6 + this.sprintK * -0.12, this.sway.x * 0.8 + this.sprintK * 0.55, -this.sway.x * 0.5 + this.sprintK * 0.25);
 
@@ -156,7 +160,7 @@ export class FPArms {
     let roll = st.kickRoll || 0; let pitch = 0; let yaw = 0;
     const r = st.reload;
     if (r >= 0) {
-      const pose = reloadPose(r);
+      const pose = reloadPose(r, !!st.reloadEmpty);
       roll += pose.gunRoll; pitch = pose.gunPitch * 0.4;
     }
     if (this.inspectT > 0) {
@@ -185,9 +189,13 @@ export class FPArms {
     _a.fromArray(A.l);
     const mag = gun.getObjectByName('mag');
     if (r >= 0 && mag) {
-      const w = reloadPose(r).handK;
+      const w = reloadPose(r, !!st.reloadEmpty).handK;
       _b.copy(mag.position).add(_a.set(-0.03, -0.03, 0.02));
       _a.fromArray(A.l).lerp(_b, Math.min(1, Math.max(0, w)));
+    } else if (st.throwT >= 0) {
+      const fk = throwPose(st.throwT).handOut;
+      _b.set(-0.18, 0.06, -0.35);
+      _a.lerp(_b, Math.min(1, Math.max(0, fk)));
     }
     L.position.copy(_a).applyMatrix4(toVm);
     L.quaternion.copy(gq).multiply(BASIS_L);

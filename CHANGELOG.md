@@ -2,7 +2,17 @@
 
 All notable changes to NIGHTWIRE. Versions follow semver; the Android versionCode is `major*10000 + minor*100 + patch`.
 
-## [Unreleased] — combo pass (streaks, handling, reactions, quests) + cinematic realism, shooting animation, side contracts
+## [2.2.0] — 2026-12-20 — Realism, Animation, Shooting Movement, Combos & Side Contracts
+
+### Added (v2.2.0 realism pass — branch `realism/v2.2-20261220`)
+- **Smooth stance & tactical slide** (`src/player/Stance.js`, `src/player/FPSController.js`, `src/weapons/anim.mjs`): crouch height and eye level now interpolate smoothly instead of snapping; pressing Crouch (`C` / `Ctrl`) while sprinting on ground triggers a 0.62 s tactical slide with forward momentum boost, low camera drop, tactical roll, slide weapon cant (`slidePose`), and smooth friction decay into crouch.
+- **Tactical vs. empty reload & airborne spread** (`src/weapons/handling.mjs`, `src/weapons/WeaponSystem.js`, `src/weapons/anim.mjs`): reloading with a round still chambered skips the bolt rack and finishes 18 % faster; empty reloads play an extra bolt-rack / slide-release impulse in `reloadPose`. Jumping/falling now blooms weapon spread (`movementSpreadScale` airborne multiplier, tempered in ADS).
+- **Viewmodel polish** (`src/weapons/FPArms.mjs`, `src/weapons/WeaponSystem.js`): smooth continuous `adsBlend` tightening on arm sway/bob, dual-frequency organic idle breathing, and a left-hand KNOT frag throw dip/flick (`throwPose`).
+- **Character & NPC animation** (`src/characters/HumanAnimator.mjs`, `src/characters/NPC.js`): smooth damped locomotion blend (`moveBlend`) eliminating idle/walk foot snapping, NPC upper-body firing recoil kick (`fireKick`), and four seeded deterministic death-fall resting poses (`DEATH_VARIANTS`) with faster headshot snap-back.
+- **Wet-street rain splashes & bouncing brass** (`src/fx/Weather.js`, `src/fx/CombatFX.js`): soft radial-gradient raindrop splashes around the player (tier-scaled, off in reduced FX) and 3-axis tumbling shell casings that bounce off the floor instead of falling through.
+- **Self-tests & build fix**: fixed misplaced root `src/` files from `4903d9e`, restored `npm test` green in `nightwire/` (14 test groups covering slide, throw, tactical/empty reload, airborne spread, and smooth stance), and bumped `nightwire/package.json` to `2.2.0` (Android `versionCode` `20200`).
+
+### Included from PR #4 & PR #5 (merged into `main`)
 
 ### Added
 - **Kill-streak combo** (`src/modes/combo.mjs`, pure): kills chained inside 4.5 s build DOUBLE TAP → TRIPLE WIRE → QUAD CIRCUIT → OVERDRIVE → BLACKOUT RAMPAGE → NIGHTWIRE, multiplying kill score 1.25×–3× in every mode. HUD mode line shows streak, multiplier and countdown; milestones toast once with a rising confirm chime; best streak + streak score bonus land on the results card / story end card; the booking pays a capped streak XP/credit bonus through `rules.rewards` and lifts the grade a little. Death/down drops the chain.

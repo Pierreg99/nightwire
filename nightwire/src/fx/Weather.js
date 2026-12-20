@@ -54,6 +54,31 @@ export class Weather {
     this._elapsed = 0;
     this._strikeAt = -Infinity;
     this._lightningT = nextLightningGap(Math.random(), game.qualityProfile?.storm ?? 0);
+
+    // Subtle wet-street raindrop splashes near the player (pooled Points, scaled by tier).
+    this.splashN = Math.min(72, Math.max(0, Math.round((n || 0) / 14)));
+    this._splashPos = new Float32Array(Math.max(1, this.splashN) * 3);
+    this._splashAge = new Float32Array(Math.max(1, this.splashN));
+    for (let i = 0; i < this.splashN; i++) this._splashAge[i] = Math.random();
+    this.splashGeo = new THREE.BufferGeometry();
+    this.splashGeo.setAttribute('position', new THREE.BufferAttribute(this._splashPos, 3).setUsage(THREE.DynamicDrawUsage));
+    const sc = document.createElement('canvas');
+    sc.width = sc.height = 32;
+    const sctx = sc.getContext('2d');
+    const sg = sctx.createRadialGradient(16, 16, 1, 16, 16, 15);
+    sg.addColorStop(0, 'rgba(200,225,245,0.85)');
+    sg.addColorStop(0.45, 'rgba(150,195,225,0.32)');
+    sg.addColorStop(1, 'rgba(120,170,210,0)');
+    sctx.fillStyle = sg;
+    sctx.fillRect(0, 0, 32, 32);
+    const splashTex = new THREE.CanvasTexture(sc);
+    this.splashes = new THREE.Points(this.splashGeo, new THREE.PointsMaterial({
+      color: 0x9ec0d8, map: splashTex, size: 0.085, transparent: true, opacity: 0.32,
+      depthWrite: false, blending: THREE.AdditiveBlending, fog: true,
+    }));
+    this.splashes.frustumCulled = false;
+    this.splashes.visible = this.splashN > 0 && !game.settings.reducedFx;
+    game.scene.add(this.splashes);
   }
 
   setDensity(rain, steam) {
@@ -80,6 +105,7 @@ export class Weather {
     if (this.game.settings.reducedFx) {
       this.pts.visible = false;
       this.steam.visible = this.steam2.visible = false;
+      if (this.splashes) this.splashes.visible = false;
       if (this.game.hemi) this.game.hemi.intensity = profile?.hemi ?? 0.7;
       return;
     }
@@ -126,5 +152,31 @@ export class Weather {
       }
     }
     this.steamGeo.attributes.position.needsUpdate = true;
+
+    if (this.splashes && this.splashN > 0) {
+      const showSplash = !this.game.settings.reducedFx && this.n > 0;
+      this.splashes.visible = showSplash;
+      if (showSplash && this.game.player) {
+        const px = this.game.player.pos.x;
+        const py = this.game.player.pos.y + 0.03;
+        const pz = this.game.player.pos.z;
+        const sp = this._splashPos;
+        const sa = this._splashAge;
+        for (let i = 0; i < this.splashN; i++) {
+          sa[i] += dt * (2.6 + (i % 4) * 0.55);
+          if (sa[i] >= 1) {
+            sa[i] -= 1;
+            const ang = Math.random() * Math.PI * 2;
+            const rad = 1.6 + Math.random() * 11;
+            sp[i * 3] = px + Math.cos(ang) * rad;
+            sp[i * 3 + 1] = py;
+            sp[i * 3 + 2] = pz + Math.sin(ang) * rad;
+          } else {
+            sp[i * 3 + 1] = py + Math.sin(sa[i] * Math.PI) * 0.14;
+          }
+        }
+        this.splashGeo.attributes.position.needsUpdate = true;
+      }
+    }
   }
 }

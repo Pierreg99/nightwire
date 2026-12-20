@@ -19,12 +19,15 @@ export class FPSController {
     this.radius = 0.32;
     this.bob = 0;
     this.fovPunch = 0;
-    // Camera feel (all gated by settings.motion): trauma shake, landing spring, sprint FOV, strafe roll.
+    // Camera feel (all gated by settings.motion): trauma shake, landing spring, sprint FOV, strafe roll, tactical slide.
     this.trauma = 0;
     this.landY = 0;
     this.landV = 0;
     this.roll = 0;
     this.sprintFov = 0;
+    this.slideT = 0;
+    this.slideCd = 0;
+    this.slideDir = new THREE.Vector3();
     this._stepPhase = 0;
     this._shakeT = 0;
     this.inVehicle = null;
@@ -37,6 +40,9 @@ export class FPSController {
     this.pos.set(s.x, s.y, s.z);
     this.yaw = s.yaw ?? 0;
     this.vel.set(0, 0, 0);
+    this.slideT = 0;
+    this.slideCd = 0;
+    this.crouch = false;
   }
 
   addTrauma(v) {
@@ -44,8 +50,11 @@ export class FPSController {
   }
 
   get eyePos() {
-    const e = this.crouch ? 1.12 : this.eye;
-    return new THREE.Vector3(this.pos.x, this.pos.y + e, this.pos.z);
+    return new THREE.Vector3(this.pos.x, this.pos.y + this.eye, this.pos.z);
+  }
+
+  get slideBlend() {
+    return this.stance.slideBlend;
   }
 
   update(dt) {
@@ -56,10 +65,36 @@ export class FPSController {
     this.yaw -= look.x;
     this.pitch = clamp(this.pitch - look.y, -1.45, 1.45);
 
-    if (g.input.pressed('ControlLeft') || g.input.pressed('KeyC')) this.crouch = !this.crouch;
+    this.slideCd = Math.max(0, this.slideCd - dt);
+    const crouchPressed = g.input.pressed('ControlLeft') || g.input.pressed('KeyC');
+    const curSpd = Math.hypot(this.vel.x, this.vel.z);
+    if (crouchPressed) {
+      // Sprinting + crouch on ground triggers a tactical slide.
+      if (!this.crouch && this.sprint && this.onGround && curSpd > 4.1 && this.slideCd <= 0) {
+        this.slideT = 0.62;
+        this.slideCd = 0.95;
+        this.crouch = true;
+        this.slideDir.set(this.vel.x, 0, this.vel.z).normalize();
+        const boost = Math.min(8.6, curSpd + 2.2);
+        this.vel.x = this.slideDir.x * boost;
+        this.vel.z = this.slideDir.z * boost;
+        this.landV += 0.25;
+        this.addTrauma(0.08);
+        g.audio?.foot(this.pos, 1.35);
+      } else {
+        this.crouch = !this.crouch;
+        if (!this.crouch) this.slideT = 0;
+      }
+    }
+    if (this.slideT > 0) {
+      this.slideT = Math.max(0, this.slideT - dt);
+      if (!this.onGround || curSpd < 2.2) this.slideT = 0;
+    }
+
     this.stance.set(this.crouch);
+    this.stance.update(dt, this.slideT > 0);
     const axis = g.input.blocked ? { x: 0, z: 0, mag: 0 } : g.input.axis();
-    const wantSprint = !this.crouch && (g.input.keys.has('ShiftLeft') || g.input.padSprint || axis.mag >= g.settings.autoSprint);
+    const wantSprint = !this.crouch && this.slideT <= 0 && (g.input.keys.has('ShiftLeft') || g.input.padSprint || axis.mag >= g.settings.autoSprint);
     this.sprint = wantSprint && g.stamina.update(dt, wantSprint && axis.mag > 0.4);
     this.height = this.stance.height;
     this.eye = this.stance.eye;
@@ -71,27 +106,38 @@ export class FPSController {
     this.wish.addScaledVector(this.forward, -axis.z);
     if (this.wish.lengthSq() > 1) this.wish.normalize();
 
-    // Sights up, feet slow down: ADS movement scale is per weapon class.
-    const speed = (this.crouch ? 2.15 : this.sprint ? 6.15 : 4.35)
-      * (g.weapons?.def?.moveScale || 1)
-      * adsMoveScale(g.weapons?.adsBlend || 0, g.weapons?.def);
-    const accel = this.onGround ? 14 : 3.2;
-    const wishVel = this.wish.clone().multiplyScalar(speed);
-    const hv = new THREE.Vector3(this.vel.x, 0, this.vel.z);
-    const dv = wishVel.sub(hv);
-    const max = accel * dt * speed;
-    if (dv.length() > max) dv.setLength(max);
-    this.vel.x += dv.x;
-    this.vel.z += dv.z;
-    if (this.onGround) {
-      this.vel.x *= Math.pow(0.0012, dt);
-      this.vel.z *= Math.pow(0.0012, dt);
+    if (this.slideT > 0) {
+      // Tactical slide: momentum coasts along slideDir with slight steering and smooth friction.
+      this.vel.x += this.wish.x * 3.2 * dt;
+      this.vel.z += this.wish.z * 3.2 * dt;
+      const slideDamp = Math.pow(0.16, dt);
+      this.vel.x *= slideDamp;
+      this.vel.z *= slideDamp;
+    } else {
+      // Sights up, feet slow down: ADS movement scale is per weapon class.
+      const speed = (this.crouch ? 2.15 : this.sprint ? 6.15 : 4.35)
+        * (g.weapons?.def?.moveScale || 1)
+        * adsMoveScale(g.weapons?.adsBlend || 0, g.weapons?.def);
+      const accel = this.onGround ? 14 : 3.2;
+      const wishVel = this.wish.clone().multiplyScalar(speed);
+      const hv = new THREE.Vector3(this.vel.x, 0, this.vel.z);
+      const dv = wishVel.sub(hv);
+      const max = accel * dt * speed;
+      if (dv.length() > max) dv.setLength(max);
+      this.vel.x += dv.x;
+      this.vel.z += dv.z;
+      if (this.onGround) {
+        this.vel.x *= Math.pow(0.0012, dt);
+        this.vel.z *= Math.pow(0.0012, dt);
+      }
     }
 
     this.vel.y -= 22 * dt;
     if (this.onGround && !g.input.blocked && (g.input.pressed('Space') || g.touchJump)) {
       this.vel.y = 6.05;
       this.onGround = false;
+      this.slideT = 0;
+      if (this.crouch) this.crouch = false;
       g.touchJump = false;
       g.audio?.foot(this.pos, 1.2);
     }
@@ -121,7 +167,7 @@ export class FPSController {
     this.landY += this.landV * dt;
 
     const spd = Math.hypot(this.vel.x, this.vel.z);
-    if (this.onGround && spd > 1.2) {
+    if (this.onGround && spd > 1.2 && this.slideT <= 0) {
       this.bob += dt * spd * 1.7;
       // Footsteps land exactly in the trough of the head bob (sin(2·bob) minimum).
       const phase = Math.floor((this.bob - Math.PI * 0.75) / Math.PI);
@@ -143,19 +189,24 @@ export class FPSController {
     const eye = this.eyePos;
     const motion = !!this.game.settings.motion;
     const k = 1 - Math.exp(-10 * dt);
-    const bobV = motion && this.onGround ? Math.sin(this.bob * 2) * 0.025 : 0;
-    const bobX = motion && this.onGround ? Math.sin(this.bob) * 0.018 * (1 - adsK * 0.85) : 0;
+    const slideK = this.stance.slideBlend;
+    const bobScale = 1 - slideK * 0.9;
+    const bobV = motion && this.onGround ? Math.sin(this.bob * 2) * 0.025 * bobScale : 0;
+    const bobX = motion && this.onGround ? Math.sin(this.bob) * 0.018 * (1 - adsK * 0.85) * bobScale : 0;
     const land = motion ? this.landY : 0;
     cam.position.set(
       eye.x + this.right.x * bobX,
       eye.y + bobV - land,
       eye.z + this.right.z * bobX,
     );
-    // Strafe roll + sprint FOV ease in and out.
-    const rollT = motion ? THREE.MathUtils.clamp(-(this._strafe || 0) * 0.0042, -0.022, 0.022) : 0;
+    // Strafe roll + tactical slide roll + sprint/slide FOV ease in and out.
+    const strafeRoll = THREE.MathUtils.clamp(-(this._strafe || 0) * 0.0042, -0.022, 0.022);
+    const slideRoll = slideK * 0.085;
+    const rollT = motion ? strafeRoll + slideRoll : 0;
     this.roll += (rollT - this.roll) * k;
     const sprinting = this.sprint && (this._speed || 0) > 3.5 && adsK < 0.4;
-    this.sprintFov += ((sprinting && motion ? 7 : 0) - this.sprintFov) * (1 - Math.exp(-5 * dt));
+    const speedFov = motion ? (slideK > 0.05 ? slideK * 8.5 : (sprinting ? 7 : 0)) : 0;
+    this.sprintFov += (speedFov - this.sprintFov) * (1 - Math.exp(-5 * dt));
 
     // Trauma shake: smooth pseudo-noise, amplitude ~ trauma², none without motion.
     let sx = 0; let sy = 0; let sz = 0;
@@ -173,7 +224,7 @@ export class FPSController {
     cam.rotation.z = this.roll + sz;
     const base = this.game.settings.fov;
     // FOV follows the ADS blend, so the zoom and the gun arrive together;
-    // sprint widens it, the shot punch adds a brief kick on top.
+    // sprint/slide widens it, the shot punch adds a brief kick on top.
     const target = THREE.MathUtils.lerp(base + this.sprintFov, this.game.weapons.def.adsFov, adsK);
     cam.fov = THREE.MathUtils.lerp(cam.fov, target + this.fovPunch, 1 - Math.exp(-14 * dt));
     cam.updateProjectionMatrix();
