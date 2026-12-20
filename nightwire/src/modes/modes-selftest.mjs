@@ -12,6 +12,9 @@ import { adsStep, reloadPose, recoilPose, raisePose, hitstopSeconds, damageBeari
 import { createCombo, comboKill, comboExpire, comboReset, comboLine, multiplierFor, labelFor, streakReward, STREAK_WINDOW } from './combo.mjs';
 import { handlingFor, sprintReady, sprintSpreadScale, adsMoveScale, movementSpreadScale, reloadDuration, damageAtRange, recoilRecovery, recoverShareFor } from '../weapons/handling.mjs';
 import { Stance } from '../player/Stance.js';
+import { CALIBERS, caliberFor, isTracerRound, bulletDrop, shouldRicochet, ricochetDir } from '../weapons/ballistics.mjs';
+import { WEAPON_SPECS, weaponSpecFor } from '../weapons/weaponSpecs.mjs';
+import { ENEMY_VISUALS, visualProfileFor } from '../characters/archetypes.mjs';
 import { flinchFor, suppressStep, aimFactor, fireDelayScale, spreadScale, moveScale } from '../characters/reactions.mjs';
 
 let n = 0;
@@ -353,4 +356,48 @@ ok('v2.2 realism: slide, throw, tactical/empty reload, airborne spread, stance',
   assert.ok(st.eye < 0.92 && st.slideBlend > 0.95, 'slide lowers eye smoothly');
 });
 
-console.log('modes + armory + weapons + contracts + anim + combo + handling + reactions + realism self-test ok (' + n + ' groups)');
+ok('v2.3 weapons, enemy archetypes & bullet ballistics', () => {
+  // Every weapon has its own unique spec & caliber
+  const magStyles = new Set();
+  const barrelStyles = new Set();
+  for (const w of WEAPONS) {
+    const spec = weaponSpecFor(w);
+    assert.equal(spec.id, w.id, w.id + ' has dedicated 3D spec');
+    assert.ok(spec.boltTravel > 0 && spec.muzzleZ < -0.2, w.id + ' has bolt travel & muzzle tip');
+    magStyles.add(spec.magStyle);
+    barrelStyles.add(spec.barrelStyle);
+    const cal = caliberFor(w);
+    assert.ok(cal.velocity >= 120 && cal.length > 0.3, w.id + ' has caliber ballistics');
+  }
+  assert.equal(magStyles.size, WEAPONS.length, 'all 8 weapons have distinct magazines');
+  assert.equal(barrelStyles.size, WEAPONS.length, 'all 8 weapons have distinct barrels/shrouds');
+  assert.equal(WEAPON_SPECS.hush22.hasSuppressor, true);
+  assert.equal(WEAPON_SPECS.braka60.hasCarryHandle, true);
+  assert.equal(WEAPON_SPECS.nord6.hasBipod, true);
+  assert.equal(CALIBERS.haul12.casing.isShell, true, 'shotgun ejects red shells');
+  assert.equal(CALIBERS.rh47.casing.isShell, false);
+
+  // Tracer cadence & ballistics
+  assert.equal(isTracerRound(0, 'braka60'), true);
+  assert.equal(isTracerRound(1, 'braka60'), false, 'LMG fires bright tracer every 3rd round');
+  assert.equal(isTracerRound(3, 'braka60'), true);
+  assert.equal(isTracerRound(0, 'hush22'), false, 'subsonic suppressed pistol has no bright tracer');
+  assert.ok(bulletDrop(100, 'kestrel') > bulletDrop(100, 'nord6'), 'heavy subsonic drops more than high-velocity DMR');
+  assert.equal(shouldRicochet(0.05, 'rh47', true), false, 'flesh never ricochets');
+  assert.equal(shouldRicochet(0.05, 'rh47', false), true, 'hard surfaces can ricochet');
+  const rd = ricochetDir({ x: 0, y: -0.5, z: -0.866 }, { x: 0, y: 1, z: 0 });
+  assert.ok(Math.abs(Math.hypot(rd.x, rd.y, rd.z) - 1) < 1e-6 && rd.y > 0, 'ricochet reflects upward & normalized');
+
+  // Distinct enemy visual archetypes
+  const runner = visualProfileFor({ key: 'runner', type: 'street' });
+  const crew = visualProfileFor({ key: 'crew', type: 'crew' });
+  const sec = visualProfileFor({ key: 'security', type: 'security' });
+  const heavy = visualProfileFor({ key: 'heavy', type: 'heavy' });
+  assert.equal(runner.weapon, 'smg');
+  assert.equal(crew.beanie, true);
+  assert.equal(sec.helmet && sec.pauldrons && !!sec.visorColor, true);
+  assert.equal(heavy.heavyArmor && heavy.weapon === 'lmg' && heavy.scale > sec.scale, true);
+  assert.equal(ENEMY_VISUALS.civil.weapon, null);
+});
+
+console.log('modes + armory + weapons + contracts + anim + combo + handling + reactions + realism + v2.3 visuals self-test ok (' + n + ' groups)');

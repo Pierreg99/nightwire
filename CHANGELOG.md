@@ -2,6 +2,22 @@
 
 All notable changes to NIGHTWIRE. Versions follow semver; the Android versionCode is `major*10000 + minor*100 + patch`.
 
+## [2.3.0] — 2026-12-20 — Sculpted 3D Weapons, Tactical Enemy Characters & Physical Bullets
+
+### Added (branch `visuals/weapons-enemies-bullets-v2.3-20261220`, builds on v2.2.0)
+- **8 distinct 3D weapon designs** (`src/weapons/weaponSpecs.mjs`, `src/weapons/Viewmodel.js`, `src/weapons/WeaponSystem.js`): every gun now has its own sculpted silhouette, PBR material contrast (parkerized gunmetal, brushed steel, polymer, walnut wood, brass), Picatinny rails, trigger guards, optics/sights with glowing reticles, and reciprocating `bolt` / slide & `pump` animation:
+  - `VPR-9` (SMG): holographic optic with cyan reticle, perforated shroud, angled stick mag, vertical grip, folded wire stock.
+  - `RH-47` (Rifle): wood handguard & stock, gas tube, slant brake, curved banana magazine, steel charging handle.
+  - `KESTREL` (Sidearm): serrated reciprocating slide, under-rail tactical light, 3-dot tritium sights.
+  - `HAUL-12` (Shotgun): barrel + underbarrel tube, perforated heat shield, cycling ribbed walnut pump forend.
+  - `NORD-6` (DMR): long fluted barrel, multi-baffle brake, vented free-float handguard, magnified scope with turrets, folded bipod, cheek riser.
+  - `SPLICE-3` (Burst Carbine): sleek carbine shroud, reflex optic, angled foregrip, burst status bar.
+  - `BRAKA-60` (LMG): top carry handle, perforated barrel shroud, ammo box with visible brass belt feed links, bipod.
+  - `HUSH-22` (Suppressed Pistol): cylindrical baffled suppressor with machined cooling rings, raised suppressor-height tritium sights.
+- **Upgraded enemy characters & archetype gear** (`src/characters/archetypes.mjs`, `src/characters/NPC.js`, `makeWorldGun`): distinct bone-parented tactical gear per archetype — `runner` (hood, respirator mask, sling rig, SMG), `crew` (beanie, plate carrier with 3 mag pouches, belt/holster, rifle), `security` Enforcer (ballistic helmet, glowing cyan visor, comms earpieces, plate carrier, shoulder pauldrons, knee pads, rifle), `heavy` Juggernaut (layered chest/back armor, collar guard, faceplate + glowing amber visor slit, heavy pauldrons, LMG). Enemies now fire visible incoming 3D bullets and muzzle flashes from the actual weapon barrel tip.
+- **Physical 3D bullets, caliber ballistics & surface FX** (`src/weapons/ballistics.mjs`, `src/fx/CombatFX.js`): flying 3D glowing bullet projectiles with caliber-specific velocity, color, thickness, subtle gravity arc, LMG every-3rd-round tracer cadence, faint subsonic suppressed rounds, metallic surface ricochets, muzzle smoke wisps, and caliber-accurate brass casings vs. red 12-gauge shotgun shells.
+- **Self-tests & version**: added deterministic tests for all 8 weapon specs, enemy archetypes, and ballistics (15 test groups total in `modes-selftest.mjs`); bumped `nightwire/package.json` to `2.3.0` (Android `versionCode` `20300`).
+
 ## [2.2.0] — 2026-12-20 — Realism, Animation, Shooting Movement, Combos & Side Contracts
 
 ### Added (v2.2.0 realism pass — branch `realism/v2.2-20261220`)

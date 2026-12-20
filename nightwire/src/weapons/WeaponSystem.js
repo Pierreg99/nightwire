@@ -4,6 +4,8 @@ import { applyUpgrades, fragCapacity } from '../modes/progression.mjs';
 import { pullTrigger } from './trigger.js';
 import { makeViewmodel, makeGun, applyViewSkin } from './Viewmodel.js';
 import { LOOK } from '../fx/look.mjs';
+import { isTracerRound } from './ballistics.mjs';
+import { weaponSpecFor } from './weaponSpecs.mjs';
 import { adsStep, reloadPose, recoilPose, raisePose, sprintPose, slidePose, throwPose } from './anim.mjs';
 import { sprintReady, sprintSpreadScale, movementSpreadScale, reloadDuration, damageAtRange, recoilRecovery, recoverShareFor } from './handling.mjs';
 
@@ -26,6 +28,8 @@ export class WeaponSystem {
     this.reloadEmpty = false;
     this.throwT = 0;
     this.recoilI = 0;
+    this.shotCount = 0;
+    this._muzzlePos = new THREE.Vector3();
     this.ads = false;
     this.adsBlend = 0; // 0 hip → 1 sights, drives gun pose, spread and FOV
     this.kickRoll = 1;
@@ -89,6 +93,8 @@ export class WeaponSystem {
     this.recoilI = 0;
     this.raiseT = 0;
     this._magY = null;
+    this._boltZ = null;
+    this._pumpZ = null;
     this._held = false;
     const old = this.vm.getObjectByName('gun');
     if (old) this.vm.remove(old);
@@ -241,6 +247,22 @@ export class WeaponSystem {
       gun.position.z += rp.back + (reload.boltBack || 0);
       gun.position.y += rp.rise - raise.dip - reload.gunDip - sprint.dip - slide.dip - thr.dip;
       this._kickRollPose = rp.roll + raise.roll + sprint.roll + slide.roll * (1 - this.adsBlend * 0.65) + thr.roll;
+      // Reciprocating bolt / slide on fire and empty-reload bolt rack
+      const bolt = gun.getObjectByName('bolt');
+      if (bolt) {
+        if (this._boltZ == null) this._boltZ = bolt.position.z;
+        const travel = weaponSpecFor(this.def).boltTravel || 0.05;
+        const boltPush = Math.max(this.kick * travel, (reload.boltBack || 0) * 1.8);
+        bolt.position.z = this._boltZ + boltPush;
+      }
+      // Shotgun pump cycling after a shot
+      const pump = gun.getObjectByName('pump');
+      if (pump) {
+        if (this._pumpZ == null) this._pumpZ = pump.position.z;
+        const cd = this.cooldown / (60 / (this.def.rpm || 78));
+        const pumpWave = cd > 0.15 && cd < 0.75 ? Math.sin(((cd - 0.15) / 0.6) * Math.PI) : 0;
+        pump.position.z = this._pumpZ + pumpWave * 0.075;
+      }
     }
     if (g.input.pressed('KeyI') && !this.reloading) this.inspect();
     const arms = this.vm.userData.arms;
@@ -282,7 +304,11 @@ export class WeaponSystem {
     const cine = g.qualityProfile?.cinematic ?? 1;
     if (g.settings.motion && !g.settings.reducedFx) g.player.fovPunch = 1.6 * this.def.kick * cine;
     g.audio?.gun(this.def.type, g.player.pos, this.def.silent ? 0.28 : 1);
-    g.fx.muzzle(g.camera, this.def.type, !!this.def.silent);
+    this.shotCount += 1;
+    const muzzleNode = this.vm.getObjectByName('muzzle');
+    if (muzzleNode) muzzleNode.getWorldPosition(this._muzzlePos);
+    else g.camera.getWorldPosition(this._muzzlePos);
+    g.fx.muzzle(g.camera, this.def.type, !!this.def.silent, this.def, this._muzzlePos);
     g.player.addTrauma?.((0.08 + this.def.kick * 0.1) * cine);
     g.neon?.react(g.player.pos, 0.6 + this.def.kick * 0.4);
     const pellets = this.def.pellets || 1;
@@ -325,8 +351,12 @@ export class WeaponSystem {
       g.audio?.impact(false, end);
       g.fx.decal(end, worldHit.normal, false);
       g.fx.impact(end, worldHit.normal, false);
+      g.fx.maybeRicochet(end, this._dir, worldHit.normal, this.def, false);
     }
-    g.fx.tracer(this._origin.clone().add(this._dir.clone().multiplyScalar(0.6)), end, LOOK.tracer[this.def.type] || LOOK.tracer.rifle);
+    const tracer = isTracerRound(this.shotCount, this.def);
+    const startPt = this._muzzlePos.lengthSq() > 0.01 ? this._muzzlePos : this._origin.clone().add(this._dir.clone().multiplyScalar(0.5));
+    g.fx.bullet(startPt, end, this.def, { tracer });
+    if (tracer) g.fx.tracer(startPt, end, LOOK.tracer[this.def.type] || LOOK.tracer.rifle);
     return result;
   }
 
