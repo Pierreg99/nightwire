@@ -5,6 +5,8 @@ import { HumanAnimator } from './HumanAnimator.mjs';
 import { flinchFor, suppressStep, aimFactor, fireDelayScale, spreadScale, moveScale } from './reactions.mjs';
 import { visualProfileFor } from './archetypes.mjs';
 import { makeWorldGun } from '../weapons/Viewmodel.js';
+import { assignSquadRoles, selectBestCover, computeFlankTarget, checkGrenadeThreat, stepTacticalState } from '../ai/tacticalAI.mjs';
+import { BOSS_DEF, createBossState, applyBossDamage, stepBossAbility } from '../ai/bossSystem.mjs';
 
 const SKIN_TONES = [0x9a6a52, 0x6e4836, 0xc89474, 0x4c3226, 0xae7a5e, 0x82573f];
 const EYES = ['#4a3420', '#2e4a5a', '#3a3a24', '#22160e', '#4a5a3a'];
@@ -125,6 +127,25 @@ function attachArchetypeGear(human, vis, cheap) {
       pack.position.set(0, 0.04, -0.175);
       b.chest.add(collar, pack);
     }
+    if (vis.bossRig) {
+      // Glowing chest reactor weak-point core + shoulder shock-grenade launcher pod
+      const coreMat = new THREE.MeshStandardMaterial({
+        color: 0xff6a2b, emissive: 0xff4418, emissiveIntensity: 2.2, roughness: 0.2, metalness: 0.3,
+      });
+      const coreRing = boxMesh(0.11, 0.11, 0.032, metalMat);
+      coreRing.position.set(0, 0.05, 0.158);
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.03, 12), coreMat);
+      core.rotation.x = Math.PI / 2;
+      core.position.set(0, 0.05, 0.168);
+      const pod = boxMesh(0.11, 0.14, 0.22, metalMat);
+      pod.position.set(0.19, 0.24, -0.02);
+      const podTip = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.05, 10), coreMat);
+      podTip.rotation.x = Math.PI / 2;
+      podTip.position.set(0.19, 0.24, 0.1);
+      b.chest.add(coreRing, core, pod, podTip);
+      human.root.userData.bossCoreMat = coreMat;
+      human.root.userData.bossAccentMat = accentMat;
+    }
   } else if (vis.slingRig) {
     const strap = boxMesh(0.05, 0.34, 0.22, pouchMat);
     strap.position.set(0, 0.02, 0);
@@ -188,8 +209,43 @@ export class NPCSystem {
   constructor(game) {
     this.game = game;
     this.list = [];
+    this.bossHazards = [];
+    this._roleTimer = 0;
     this.group = new THREE.Group();
     game.scene.add(this.group);
+  }
+
+  activeBoss() {
+    for (const n of this.list) if (n.isBoss && n.alive) return n;
+    return null;
+  }
+
+  spawnBoss(x, z, opts = {}) {
+    const boss = this.spawn({
+      type: 'heavy',
+      key: 'boss',
+      x, z,
+      yaw: opts.yaw || 0,
+      hostile: true,
+      hunt: true,
+      hp: opts.hp || BOSS_DEF.maxHp,
+      speed: 2.05,
+      dmg: 1.35,
+      tag: opts.tag || 'boss',
+      noHeat: true,
+      fireDelay: 0.72,
+    });
+    boss.isBoss = true;
+    boss.bossState = createBossState(opts.hp || BOSS_DEF.maxHp);
+    boss.baseScale = boss.mesh.scale.x;
+    // Crimson laser lock-on telegraph beam for Phase III sweep
+    const lGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);
+    const lMat = new THREE.LineBasicMaterial({ color: 0xff143c, transparent: true, opacity: 0.92 });
+    const laser = new THREE.Line(lGeo, lMat);
+    laser.visible = false;
+    this.game.scene.add(laser);
+    boss.laserLine = laser;
+    return boss;
   }
 
   spawnAll() {
@@ -243,6 +299,9 @@ export class NPCSystem {
       origin: new THREE.Vector3(s.x, 0, s.z), vel: new THREE.Vector3(),
       yaw: s.yaw || 0, cooldown: 0, head: headBone, human, anim, blob, muzzleNode,
       last: new THREE.Vector3(s.x, 0, s.z), frame: i,
+      baseScale: scale, maxHp: s.hp ?? (s.dummy ? 40 : s.type === 'crew' ? 70 : s.type === 'heavy' ? 280 : 50),
+      tacRole: 'suppressor', tacState: 'advance', tacTimer: 0.6 + (i % 5) * 0.2,
+      coverSpot: null, crouchK: 0, isBoss: false, bossState: null, laserLine: null,
     };
     this.list.push(npc);
     return npc;
@@ -260,9 +319,12 @@ export class NPCSystem {
       const t = to.dot(dir);
       if (t < 0.2 || t > max) continue;
       const closest = origin.clone().addScaledVector(dir, t);
-      const dist = closest.distanceTo(n.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)));
-      if (dist < 0.45 && (!best || t < best.t)) {
-        const head = closest.y > n.mesh.position.y + 1.42;
+      const centerY = n.isBoss ? 1.45 : 1.1;
+      const hitRad = n.isBoss ? 0.68 : 0.45;
+      const dist = closest.distanceTo(n.mesh.position.clone().add(new THREE.Vector3(0, centerY, 0)));
+      if (dist < hitRad && (!best || t < best.t)) {
+        const relY = closest.y - n.mesh.position.y;
+        const head = n.isBoss ? (relY > 1.82 || (relY > 1.25 && relY < 1.56 && dist < 0.34)) : (relY > 1.42);
         best = { npc: n, t, point: closest, head, normal: dir.clone().negate() };
       }
     }
@@ -272,7 +334,30 @@ export class NPCSystem {
   /** Returns 'kill' | 'hit' | null so callers can show kill feedback. */
   hurt(n, dmg, head, cause = 'gun') {
     if (!n.alive) return null;
-    n.hp -= dmg;
+    if (n.isBoss && n.bossState) {
+      const br = applyBossDamage(n.bossState, dmg, !!head);
+      n.hp = n.bossState.hp;
+      if (br.phaseChanged) {
+        const ph = BOSS_DEF.phases[br.newPhase - 1];
+        this.game.hud.notify('WARDEN KRAUSE · PHASE ' + ph.roman + ' — ' + ph.label);
+        this.game.hud.callout('BOSS PHASE ' + ph.roman + ' · ' + ph.label);
+        this.game.audio?.heat(3);
+        const coreMat = n.mesh.userData.bossCoreMat;
+        if (coreMat) {
+          coreMat.color.setHex(ph.visorColor);
+          coreMat.emissive.setHex(ph.visorColor);
+          coreMat.emissiveIntensity = br.newPhase === 3 ? 3.5 : 2.6;
+        }
+      }
+      if (br.defeated) {
+        if (n.laserLine) { this.game.scene.remove(n.laserLine); n.laserLine = null; }
+        this.game.hud.notify('WARDEN KRAUSE DEFEATED · +' + BOSS_DEF.rewardScore + ' SCORE · +' + BOSS_DEF.rewardCredits + ' CR');
+        if (this.game.director?.stats) this.game.director.stats.score += BOSS_DEF.rewardScore;
+        if (this.game.profile) this.game.profile.credits = (this.game.profile.credits || 0) + BOSS_DEF.rewardCredits;
+      }
+    } else {
+      n.hp -= dmg;
+    }
     n.hostile = n.type !== 'civil' && n.type !== 'dummy';
     if (!n.noHeat && (n.type === 'civil' || n.type === 'street')) this.game.heat.add(1);
     this.game.director?.onHurt(n, dmg, head);
@@ -300,6 +385,7 @@ export class NPCSystem {
 
   /** Removes an NPC from the scene for good (mode cleanup, dead wave bodies). */
   despawn(n) {
+    if (n.laserLine) { this.game.scene.remove(n.laserLine); n.laserLine = null; }
     this.group.remove(n.mesh, n.blob);
     n.alive = false;
     n.gone = true;
@@ -322,6 +408,12 @@ export class NPCSystem {
     const eye = this.game.player.eyePos;
     const cam = this.game.camera.position;
     this._frame = (this._frame || 0) + 1;
+    this._roleTimer = (this._roleTimer || 0) - dt;
+    if (this._roleTimer <= 0) {
+      this._roleTimer = 1.25;
+      assignSquadRoles(this.list);
+    }
+    this._updateBossHazards(dt);
     for (const n of this.list) {
       n.t += dt;
       const camDist = n.mesh.position.distanceTo(cam);
@@ -366,17 +458,111 @@ export class NPCSystem {
       n.anim.lookTarget = dist < 16 ? eye : null;
 
       const aware = n.hostile || (n.guard && this.game.heat.level >= 1);
-      // Hunters (BLACKOUT waves) close in even without line of sight; collision slides them around cover.
-      if (n.hunt && dist > 6 && reactMove > 0) {
-        const yaw = Math.atan2(toP.x, toP.z);
-        n.yaw = yaw;
-        n.mesh.position.x += Math.sin(yaw) * dt * n.speed * reactMove;
-        n.mesh.position.z += Math.cos(yaw) * dt * n.speed * reactMove;
-        n.mesh.position.y = this.game.world.collision.floorY(n.mesh.position.x, n.mesh.position.z, n.mesh.position.y + 1);
-        this.game.world.collision.resolve(n.mesh.position, 0.28, 1.6, 0.35);
+      // v2.6.0 Tactical AI: cover selection, peek-fire, flanking arcs & KNOT FRAG evasion
+      let allowFire = true;
+      let targetCrouch = 0;
+      const isCombatant = aware && n.type !== 'civil' && n.type !== 'dummy';
+      if (isCombatant && dist < 48) {
+        const threat = checkGrenadeThreat(n.mesh.position, this.game.grenades?.list);
+        const obstacles = this.game.world?.cover || [];
+        if (!n.coverSpot && obstacles.length && !n.isBoss) {
+          const occ = this.list.filter((o) => o !== n && o.alive && o.coverSpot).map((o) => o.coverSpot);
+          n.coverSpot = selectBestCover(n.mesh.position, player, obstacles, occ);
+        }
+        const atCover = !!(n.coverSpot && Math.hypot(n.mesh.position.x - n.coverSpot.x, n.mesh.position.z - n.coverSpot.z) < 1.35);
+        const tac = stepTacticalState({
+          state: n.tacState,
+          timer: n.tacTimer,
+          role: n.tacRole || 'suppressor',
+          dist,
+          hpRatio: n.hp / Math.max(1, n.maxHp || 100),
+          suppress: n.suppress || 0,
+          hasCover: !!n.coverSpot,
+          atCover,
+          grenadeThreat: threat.evade,
+        }, dt);
+        n.tacState = tac.state;
+        n.tacTimer = tac.timer;
+        allowFire = tac.allowFire;
+        targetCrouch = tac.crouched ? 1 : 0;
+        if (tac.callout && dist < 34) this.game.hud?.callout?.(tac.callout);
+
+        if (reactMove > 0) {
+          let moveX = 0, moveZ = 0, spdMult = 1;
+          if (tac.state === 'evade' && threat.evade) {
+            moveX = threat.dirX; moveZ = threat.dirZ; spdMult = 1.35;
+            n.coverSpot = null;
+          } else if (tac.state === 'seek_cover' && n.coverSpot) {
+            const cdx = n.coverSpot.x - n.mesh.position.x;
+            const cdz = n.coverSpot.z - n.mesh.position.z;
+            const cl = Math.hypot(cdx, cdz) || 1;
+            if (cl > 0.6) { moveX = cdx / cl; moveZ = cdz / cl; spdMult = 1.15; }
+          } else if (tac.state === 'peek_fire' && n.coverSpot) {
+            const pdx = n.coverSpot.peekX - n.mesh.position.x;
+            const pdz = n.coverSpot.peekZ - n.mesh.position.z;
+            const pl = Math.hypot(pdx, pdz) || 1;
+            if (pl > 0.4) { moveX = pdx / pl; moveZ = pdz / pl; spdMult = 0.85; }
+          } else if (tac.state === 'flank') {
+            const side = n.tacRole === 'flanker_left' ? -1 : 1;
+            const ft = computeFlankTarget(n.mesh.position, player, side, Math.max(8, Math.min(15, dist * 0.85)));
+            const fdx = ft.x - n.mesh.position.x;
+            const fdz = ft.z - n.mesh.position.z;
+            const fl = Math.hypot(fdx, fdz) || 1;
+            moveX = fdx / fl; moveZ = fdz / fl; spdMult = 1.12;
+          } else if ((n.hunt || dist > 7.5) && dist > 6) {
+            const yaw = Math.atan2(toP.x, toP.z);
+            moveX = Math.sin(yaw); moveZ = Math.cos(yaw);
+          }
+          if (moveX || moveZ) {
+            const phaseSpd = n.isBoss && n.bossState ? BOSS_DEF.phases[n.bossState.phase - 1].speedScale : 1;
+            n.yaw = Math.atan2(moveX, moveZ);
+            n.mesh.position.x += moveX * dt * n.speed * spdMult * phaseSpd * reactMove;
+            n.mesh.position.z += moveZ * dt * n.speed * spdMult * phaseSpd * reactMove;
+            n.mesh.position.y = this.game.world.collision.floorY(n.mesh.position.x, n.mesh.position.z, n.mesh.position.y + 1);
+            this.game.world.collision.resolve(n.mesh.position, 0.28, 1.6, 0.35);
+          }
+        }
       }
+      // Smooth duck-in-cover posture
+      n.crouchK = damp(n.crouchK || 0, targetCrouch, 8, dt);
+      const bs = n.baseScale || 1;
+      n.mesh.scale.set(bs, bs * (1 - 0.22 * n.crouchK), bs);
+
+      // v2.6.0 Boss Phase II/III special abilities (flankers, shock barrage, laser sweep)
+      if (n.isBoss && n.bossState && n.bossState.alive) {
+        const act = stepBossAbility(n.bossState, dt, dist);
+        if (act.callFlankers) {
+          this.game.hud?.callout?.('WARDEN CALLS FLANKING SQUAD');
+          for (const side of [-1, 1]) {
+            const ft = computeFlankTarget(n.mesh.position, player, side, 13);
+            this.spawn({ type: 'security', key: 'security', x: ft.x, z: ft.z, hostile: true, hunt: true, hp: 95, speed: 2.6, dmg: 0.9, tag: n.tag, noHeat: true, fireDelay: 1.5 });
+          }
+        }
+        if (act.launchBarrage) {
+          this._spawnBossShockRing(player.clone());
+          this.game.hud?.callout?.('SHOCK BARRAGE — SLIDE CLEAR!');
+        }
+        if (n.laserLine) {
+          const showLaser = n.bossState.laserState === 'telegraph' || n.bossState.laserState === 'sweep';
+          n.laserLine.visible = showLaser;
+          if (showLaser) {
+            const orig = new THREE.Vector3();
+            if (n.muzzleNode) n.muzzleNode.getWorldPosition(orig);
+            else orig.copy(n.mesh.position).add(new THREE.Vector3(0, 1.8, 0));
+            const posAttr = n.laserLine.geometry.attributes.position;
+            posAttr.setXYZ(0, orig.x, orig.y, orig.z);
+            posAttr.setXYZ(1, eye.x, eye.y - 0.25, eye.z);
+            posAttr.needsUpdate = true;
+            if (act.laserAction === 'telegraph_start') this.game.hud?.callout?.('⚠ BOSS LASER LOCK — TAKE COVER!');
+            if (act.laserAction === 'sweep_fire') {
+              n.cooldown -= dt * 2.4;
+            }
+          }
+        }
+      }
+
       let aiming = false;
-      if (aware && dist < 42) {
+      if (aware && dist < 42 && allowFire) {
         const dir = eye.clone().sub(n.mesh.position.clone().add(new THREE.Vector3(0, 1.5, 0))).normalize();
         const blocked = this.game.world.collision.raycast(
           n.mesh.position.clone().add(new THREE.Vector3(0, 1.5, 0)), dir, dist - 0.5,
@@ -384,15 +570,10 @@ export class NPCSystem {
         if (!blocked) {
           aiming = n.type !== 'civil' && n.type !== 'dummy' && n.staggerT <= 0;
           n.yaw = Math.atan2(toP.x, toP.z);
-          if (n.hostile && !n.hunt && dist > 7.5 && reactMove > 0) {
-            n.mesh.position.x += Math.sin(n.yaw) * dt * n.speed * reactMove;
-            n.mesh.position.z += Math.cos(n.yaw) * dt * n.speed * reactMove;
-            n.mesh.position.y = this.game.world.collision.floorY(n.mesh.position.x, n.mesh.position.z, n.mesh.position.y + 1);
-            this.game.world.collision.resolve(n.mesh.position, 0.28, 1.6, 0.35);
-          }
           n.cooldown -= dt;
-          if (n.cooldown <= 0 && dist < 28 && n.type !== 'dummy' && n.staggerT <= 0) {
-            n.cooldown = (0.45 + Math.random() * 0.35) * (n.fireDelay || 1) * fireDelayScale(n.suppress);
+          if (n.cooldown <= 0 && dist < 32 && n.type !== 'dummy' && n.staggerT <= 0) {
+            const phaseRate = n.isBoss && n.bossState ? BOSS_DEF.phases[n.bossState.phase - 1].fireRateScale : 1;
+            n.cooldown = ((0.45 + Math.random() * 0.35) * (n.fireDelay || 1) * fireDelayScale(n.suppress)) / phaseRate;
             this._shootAt(n, eye);
           }
         }
@@ -402,6 +583,42 @@ export class NPCSystem {
       const moved = Math.hypot(n.mesh.position.x - n.last.x, n.mesh.position.z - n.last.z) / Math.max(dt, 1e-4);
       n.anim.speed = damp(n.anim.speed, moved, 8, dt);
       n.last.copy(n.mesh.position);
+    }
+  }
+
+  _spawnBossShockRing(targetPos) {
+    const r = 3.2;
+    const fy = this.game.world.collision.floorY(targetPos.x, targetPos.z, targetPos.y + 1) + 0.06;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(r * 0.78, r, 24),
+      new THREE.MeshBasicMaterial({ color: 0xff2d4a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(targetPos.x, fy, targetPos.z);
+    this.game.scene.add(ring);
+    this.bossHazards.push({ mesh: ring, pos: new THREE.Vector3(targetPos.x, fy, targetPos.z), radius: r, t: 1.85, maxT: 1.85 });
+  }
+
+  _updateBossHazards(dt) {
+    const pp = this.game.player.pos;
+    for (let i = this.bossHazards.length - 1; i >= 0; i--) {
+      const h = this.bossHazards[i];
+      h.t -= dt;
+      const pulse = 0.7 + 0.3 * Math.sin(h.t * 14);
+      h.mesh.material.opacity = Math.max(0.2, pulse * (0.45 + 0.55 * (1 - h.t / h.maxT)));
+      const s = 0.88 + 0.16 * (1 - h.t / h.maxT);
+      h.mesh.scale.setScalar(s);
+      if (h.t <= 0) {
+        const d = Math.hypot(pp.x - h.pos.x, pp.z - h.pos.z);
+        if (d < h.radius) {
+          this.game.health.damage(Math.round(28 * (1 - d / (h.radius * 1.15))), null);
+        }
+        this.game.fx?.impact?.(h.pos, new THREE.Vector3(0, 1, 0), false);
+        this.game.scene.remove(h.mesh);
+        h.mesh.geometry.dispose();
+        h.mesh.material.dispose();
+        this.bossHazards.splice(i, 1);
+      }
     }
   }
 

@@ -27,6 +27,12 @@ export class HUD {
       frag: document.getElementById('w-frag'),
       wicon: document.getElementById('w-icon'),
       wstrip: document.getElementById('w-strip'),
+      bossHud: document.getElementById('boss-hud'),
+      bossName: document.getElementById('boss-name'),
+      bossPhase: document.getElementById('boss-phase'),
+      bossFill: document.getElementById('boss-fill'),
+      bossSub: document.getElementById('boss-sub'),
+      aiCallout: document.getElementById('ai-callout'),
     };
     this.subT = 0;
     this.noteT = 0;
@@ -88,6 +94,32 @@ export class HUD {
     write(value);
   }
 
+  callout(text) {
+    if (!this.el.aiCallout) return;
+    this.el.aiCallout.textContent = text;
+    this.el.aiCallout.classList.remove('hidden');
+    this.calloutT = 1.65;
+  }
+
+  updateBoss(boss) {
+    const el = this.el;
+    if (!el.bossHud) return;
+    if (!boss || !boss.alive || !boss.bossState) {
+      el.bossHud.classList.add('hidden');
+      return;
+    }
+    const bs = boss.bossState;
+    el.bossHud.classList.remove('hidden');
+    el.bossHud.classList.toggle('weak-hit', (bs.weakFlashT || 0) > 0);
+    this._set('bossName', bs.name, (v) => { el.bossName.textContent = v; });
+    const phaseTxt = 'PHASE ' + bs.phaseRoman + ' · ' + bs.phaseLabel;
+    this._set('bossPhase', phaseTxt, (v) => { el.bossPhase.textContent = v; });
+    const pct = Math.max(0, Math.min(100, (bs.hp / Math.max(1, bs.maxHp)) * 100)).toFixed(1);
+    this._set('bossHp', pct, (v) => { el.bossFill.style.width = v + '%'; });
+    const sub = bs.laserState === 'telegraph' ? '⚠ LASER LOCK-ON — TAKE COVER!' : bs.title + ' · WEAK POINTS: VISOR & REACTOR CORE';
+    this._set('bossSub', sub, (v) => { el.bossSub.textContent = v; });
+  }
+
   notify(text) {
     this.el.notify.textContent = text;
     this.noteT = 2.6;
@@ -145,6 +177,11 @@ export class HUD {
       this.subT -= dt;
       if (this.subT <= 0) { this.sub = null; el.sub.textContent = ''; }
     }
+    if (this.calloutT > 0) {
+      this.calloutT -= dt;
+      if (this.calloutT <= 0 && el.aiCallout) el.aiCallout.classList.add('hidden');
+    }
+    this.updateBoss(g.npcs?.activeBoss?.());
     if (this.noteT > 0) {
       this.noteT -= dt;
       if (this.noteT <= 0) el.notify.textContent = '';

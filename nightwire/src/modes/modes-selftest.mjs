@@ -16,6 +16,8 @@ import { CALIBERS, caliberFor, isTracerRound, bulletDrop, shouldRicochet, ricoch
 import { WEAPON_SPECS, weaponSpecFor } from '../weapons/weaponSpecs.mjs';
 import { WEAPON_ICONS, WEAPON_ICON_IDS, weaponIconSvg } from '../weapons/weaponIcons.mjs';
 import { GRAPHICS_V25_TIERS, graphicsConfigFor, computeDecalOffset } from '../fx/graphicsV25.mjs';
+import { assignSquadRoles, selectBestCover, computeFlankTarget, checkGrenadeThreat, stepTacticalState } from '../ai/tacticalAI.mjs';
+import { BOSS_DEF, createBossState, bossPhaseFor, applyBossDamage, stepBossAbility } from '../ai/bossSystem.mjs';
 import { ENEMY_VISUALS, visualProfileFor } from '../characters/archetypes.mjs';
 import { flinchFor, suppressStep, aimFactor, fireDelayScale, spreadScale, moveScale } from '../characters/reactions.mjs';
 
@@ -426,4 +428,75 @@ ok('v2.5 graphical overhaul tier scaling & decal math', () => {
   assert.ok(Math.abs(pos.x - 1) < 1e-9 && Math.abs(pos.y - 2.02) < 1e-9 && Math.abs(pos.z - 3) < 1e-9, 'decal offset normalizes and lifts along surface normal');
 });
 
-console.log('modes + armory + weapons + contracts + anim + combo + handling + reactions + realism + v2.3 + v2.4.1 + v2.5 graphics self-test ok (' + n + ' groups)');
+ok('v2.6 tactical AI cover, flanking & grenade evasion', () => {
+  const squad = [
+    { alive: true, hostile: true, type: 'street', key: 'runner' },
+    { alive: true, hostile: true, type: 'crew', key: 'crew' },
+    { alive: true, hostile: true, type: 'security', key: 'security' },
+    { alive: true, hostile: true, type: 'security', key: 'security' },
+    { alive: true, hostile: true, type: 'heavy', key: 'heavy' },
+  ];
+  assignSquadRoles(squad);
+  assert.equal(squad[0].tacRole, 'rusher');
+  assert.equal(squad[1].tacRole, 'suppressor');
+  assert.equal(squad[2].tacRole, 'flanker_left');
+  assert.equal(squad[3].tacRole, 'flanker_right');
+  assert.equal(squad[4].tacRole, 'suppressor');
+
+  const obstacles = [
+    { x: 0, z: -10, w: 6, h: 2.6, d: 2.5 },
+    { x: 12, z: -14, w: 2.4, h: 1.5, d: 2.4 },
+  ];
+  const player = { x: 0, z: 0 };
+  const npcPos = { x: 1, z: -15 };
+  const best = selectBestCover(npcPos, player, obstacles, []);
+  assert.ok(best && best.z < -10, 'cover spot lies on protected far side opposite player');
+  // Occupied penalty steers second NPC to alternate cover
+  const best2 = selectBestCover(npcPos, player, obstacles, [{ x: best.x, z: best.z }]);
+  assert.ok(best2 && Math.hypot(best2.x - best.x, best2.z - best.z) > 3, 'avoids already occupied cover spot');
+
+  const flL = computeFlankTarget({ x: 0, z: -12 }, player, -1, 11);
+  const flR = computeFlankTarget({ x: 0, z: -12 }, player, 1, 11);
+  assert.ok(flL.x * flR.x < 0, 'left and right flank arcs swing to opposite sides');
+
+  const threat = checkGrenadeThreat({ x: 2, z: -10 }, [{ x: 0, z: -10 }], 7.2);
+  assert.equal(threat.evade, true, 'detects nearby grenade');
+  assert.ok(threat.dirX > 0.9, 'evade vector points away from grenade');
+
+  const ev = stepTacticalState({ state: 'in_cover', timer: 1, role: 'suppressor', dist: 12, hpRatio: 1, suppress: 0, hasCover: true, atCover: true, grenadeThreat: true }, 0.1);
+  assert.equal(ev.state, 'evade');
+  const peek = stepTacticalState({ state: 'in_cover', timer: 0.05, role: 'suppressor', dist: 12, hpRatio: 1, suppress: 0, hasCover: true, atCover: true, grenadeThreat: false }, 0.1);
+  assert.equal(peek.state, 'peek_fire');
+  assert.equal(peek.allowFire, true);
+});
+
+ok('v2.6 3-phase harbor boss state & abilities', () => {
+  const b = createBossState(1400);
+  assert.equal(b.phase, 1);
+  assert.equal(bossPhaseFor(1400, 1400).id, 1);
+  // Weak-point crit deals 2.1x vs body 0.78x
+  const bodyHit = applyBossDamage(b, 100, false);
+  const weakHit = applyBossDamage(b, 100, true);
+  assert.ok(weakHit.applied > bodyHit.applied * 2, 'weak-point crit deals >2x body armor hit');
+  // Drop into Phase 2 (<65% HP)
+  const p2 = applyBossDamage(b, 300, true);
+  assert.equal(p2.phaseChanged, true);
+  assert.equal(b.phase, 2);
+  const act2 = stepBossAbility(b, 0.1, 16);
+  assert.equal(act2.callFlankers, true, 'Phase 2 calls flankers once');
+  assert.equal(stepBossAbility(b, 0.1, 16).callFlankers, false, 'flankers only called once');
+  // Drop into Phase 3 (<30% HP) -> laser telegraph -> sweep
+  applyBossDamage(b, 150, true);
+  assert.equal(b.phase, 3);
+  const tStart = stepBossAbility(b, 4.0, 16);
+  assert.equal(tStart.laserAction, 'telegraph_start');
+  const sStart = stepBossAbility(b, 1.3, 16);
+  assert.equal(sStart.laserAction, 'sweep_start');
+  // Defeat
+  const fin = applyBossDamage(b, 1000, true);
+  assert.equal(fin.defeated, true);
+  assert.equal(b.alive, false);
+  assert.equal(BOSS_DEF.rewardScore, 2500);
+});
+
+console.log('modes + armory + weapons + contracts + anim + combo + handling + reactions + realism + v2.3 + v2.4.1 + v2.5 + v2.6 boss/AI self-test ok (' + n + ' groups)');

@@ -6,7 +6,7 @@
   "desktopName": "nightwire.desktop",
   "author": "NIGHTWIRE",
   "private": true,
-  "version": "2.5.0",
+  "version": "2.6.0",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {

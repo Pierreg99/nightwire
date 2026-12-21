@@ -2,6 +2,21 @@
 
 All notable changes to NIGHTWIRE. Versions follow semver; the Android versionCode is `major*10000 + minor*100 + patch`.
 
+## [2.6.0] — 2026-12-21 — 3-Phase Harbor Boss (WARDEN KRAUSE) & Tactical Cover/Flanking Enemy AI
+
+### Added (branch `gameplay/boss-tactical-ai-v2.6-20261221`)
+- **Tactical Enemy AI** (`src/ai/tacticalAI.mjs`, `src/characters/NPC.js`):
+  - Pure deterministic cover selection & LOS-protection scoring behind containers, crates, walls, and pillars with anti-clumping occupied-spot penalties.
+  - Full combat state machine (`advance` → `seek_cover` → `in_cover` with ducked posture → `peek_fire` controlled bursts → `flank` left/right arcs → `evade` dodging incoming KNOT FRAG grenades).
+  - Squad role coordination (`suppressor`, `flanker_left`, `flanker_right`, `rusher`) and subtle diegetic `#ai-callout` cues (`FLANKING LEFT`, `GRENADE EVADE`, etc.).
+- **3-Phase Harbor Boss — WARDEN KRAUSE // DOCK ENFORCER** (`src/ai/bossSystem.mjs`, `src/characters/archetypes.mjs`, `src/characters/NPC.js`, `src/modes/ModeDirector.js`, `src/ui/hud.js`, `src/style.css`):
+  - Towering exo-armor 3D boss rig with wide armored pauldrons, glowing crimson tactical visor, shoulder-mounted launcher pod, and glowing chest reactor weak-point core (2.1× weak-point crit vs 0.78× heavy body armor).
+  - **Phase I (100%–65% — Armored Advance):** Methodical heavy suppression; head/reactor crits stagger & flash the boss HUD.
+  - **Phase II (65%–30% — Flank & Barrage):** Calls in tactical flankers and launches telegraphed shock-grenade barrages with pulsing crimson ground warning rings so the player can tactical-slide clear.
+  - **Phase III (<30% — Overdrive Enrage):** Visor & reactor flare bright crimson with a 1.15 s red laser lock-on telegraph before a high-RPM suppression sweep; dramatic defeat reward (+2,500 Score, +600 CR).
+  - Dedicated dark-glass top-center `#boss-hud` bar (Desktop & Mobile/APK responsive), spawning automatically on Survival boss waves and via `director.spawnBoss()`.
+- **Self-tests & version**: added 2 new test groups in `modes-selftest.mjs` covering Tactical AI & 3-Phase Boss logic (19/19 groups passing); bumped `nightwire/package.json` to `2.6.0` (Android `versionCode` `20600`).
+
 ## [2.5.0] — 2026-12-21 — Noir Harbor Graphical Overhaul (Procedural PBR, Volumetric Lighting & Combat FX)
 
 ### Added (branch `visuals/graphical-overhaul-v2.5-20261221`)
