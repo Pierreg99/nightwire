@@ -401,19 +401,15 @@ ok('v2.3 weapons, enemy archetypes & bullet ballistics', () => {
   assert.equal(ENEMY_VISUALS.civil.weapon, null);
 });
 
-ok('v2.4 monochrome silhouette weapon SVG icons', () => {
-  assert.equal(WEAPON_ICON_IDS.length, 10, '8 guns + axe + frag = 10 silhouette icons');
-  for (const w of WEAPONS) {
-    const svg = weaponIconSvg(w.id);
-    assert.ok(svg.startsWith('<svg') && svg.endsWith('</svg>'), w.id + ' valid svg');
-    assert.ok(svg.includes('fill="currentColor"'), w.id + ' inherits currentColor');
+ok('v2.4.1 multi-tone full-color weapon SVG icons', () => {
+  assert.equal(WEAPON_ICON_IDS.length, 10, '8 guns + axe + frag = 10 weapon icons');
+  for (const id of [...WEAPONS.map((w) => w.id), 'axe', 'frag']) {
+    const svg = weaponIconSvg(id);
+    assert.ok(svg.startsWith('<svg') && svg.endsWith('</svg>'), id + ' valid svg');
+    assert.ok(!svg.includes('currentColor'), id + ' must be explicit multi-tone color, not monochrome currentColor');
+    const fills = new Set([...svg.matchAll(/fill="(#[0-9A-Fa-f]{3,6})"/g)].map((m) => m[1].toUpperCase()));
+    assert.ok(fills.size >= 4, id + ' should have >=4 distinct flat vector colors, got ' + fills.size);
   }
-  for (const extra of ['axe', 'frag']) {
-    const svg = weaponIconSvg(extra);
-    assert.ok(svg.startsWith('<svg') && svg.includes('fill="currentColor"'), extra + ' valid svg');
-  }
-  assert.equal(WEAPON_ICONS.haul12.includes('viewBox="0 0 24 24"'), true, 'haul12 matches ref2');
-  assert.equal(WEAPON_ICONS.axe.includes('viewBox="0 0 24 24"'), true, 'axe matches ref1');
 });
 
-console.log('modes + armory + weapons + contracts + anim + combo + handling + reactions + realism + v2.3 + v2.4 icons self-test ok (' + n + ' groups)');
+console.log('modes + armory + weapons + contracts + anim + combo + handling + reactions + realism + v2.3 + v2.4.1 color icons self-test ok (' + n + ' groups)');

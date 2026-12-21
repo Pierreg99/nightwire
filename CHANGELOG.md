@@ -2,6 +2,14 @@
 
 All notable changes to NIGHTWIRE. Versions follow semver; the Android versionCode is `major*10000 + minor*100 + patch`.
 
+## [2.4.1] — 2026-12-21 — Full-Color Multi-Tone Vector Weapon Set & Restored Multi-Tone 3D Weapons
+
+### Changed (branch `style/silhouette-weapons-v2.4-20261221`, updates PR #8)
+- **Full-color multi-tone flat-vector SVG weapon set** (`src/weapons/weaponIcons.mjs`, `docs/images/weapons/*.svg`): upgraded all 10 weapon icons from monochrome `#0B1F16` / `currentColor` to crisp, cohesive multi-tone tactical color blocks while keeping the exact 45° diagonal cutout shapes and negative-space mechanical seams — `vpr9` (slate + titanium + cyan holo + brass mag window), `rh47` (walnut wood + blued gunmetal + Bakelite rust-orange curved mag), `kestrel` (two-tone stainless slide + charcoal frame + amber tritium + cyan-white light), `haul12` (walnut stock & 8-rib walnut pump + blued steel dual barrel + silver port + red 12G accent), `nord6` (olive-drab & tan chassis + emerald scope lens + brass hardware), `splice3` (urban navy-slate + coyote-tan + crimson reflex), `braka60` (olive ammo box + brass belt + amber heat accent), `hush22` (FDE tan frame + black slide + tungsten suppressor with teal ring + green tritium sights), `axe` (warm hickory wrapped handle + forged gunmetal head + bright brushed steel cutting edge), and `frag` (military olive segmented body + gold pin + steel spoon + yellow tactical band).
+- **Dark-glass HUD & Armory weapon plates** (`src/style.css`): replaced the light monochrome stencil badges with sleek dark tactical plates (`#0c1218` with subtle cyan border glow and drop-shadowed SVGs) so the full-color icons pop vividly in the HUD weapon plate, weapon-slot strip, KNOT FRAG counter, and Armory cards.
+- **Multi-tone 3D weapon & WIRE AXE PBR colors** (`src/weapons/Viewmodel.js`): removed the uniform `#0B1F16` monochrome tint and restored/enhanced distinct PBR materials matching every colored SVG icon (walnut wood stocks/forends, Bakelite mag, stainless KESTREL slide, olive/tan chassis, brass belt rounds, warm hickory handle + bright steel blade on WIRE AXE).
+- **Tests & version**: updated `modes-selftest.mjs` to assert all 10 weapon icons carry `>= 4` distinct hex fill colors and no `currentColor`; bumped `nightwire/package.json` to `2.4.1` (Android `versionCode` `20401`).
+
 ## [2.4.0] — 2026-12-21 — Monochrome Silhouette Weapon Style, Stencil Icon Set & Tactical Hatchet
 
 ### Added (branch `style/silhouette-weapons-v2.4-20261221`, builds on v2.2.0 & v2.3.0)
