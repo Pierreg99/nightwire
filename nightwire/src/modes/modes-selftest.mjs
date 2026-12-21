@@ -14,6 +14,7 @@ import { handlingFor, sprintReady, sprintSpreadScale, adsMoveScale, movementSpre
 import { Stance } from '../player/Stance.js';
 import { CALIBERS, caliberFor, isTracerRound, bulletDrop, shouldRicochet, ricochetDir } from '../weapons/ballistics.mjs';
 import { WEAPON_SPECS, weaponSpecFor } from '../weapons/weaponSpecs.mjs';
+import { WEAPON_ICONS, WEAPON_ICON_IDS, weaponIconSvg } from '../weapons/weaponIcons.mjs';
 import { ENEMY_VISUALS, visualProfileFor } from '../characters/archetypes.mjs';
 import { flinchFor, suppressStep, aimFactor, fireDelayScale, spreadScale, moveScale } from '../characters/reactions.mjs';
 
@@ -400,4 +401,19 @@ ok('v2.3 weapons, enemy archetypes & bullet ballistics', () => {
   assert.equal(ENEMY_VISUALS.civil.weapon, null);
 });
 
-console.log('modes + armory + weapons + contracts + anim + combo + handling + reactions + realism + v2.3 visuals self-test ok (' + n + ' groups)');
+ok('v2.4 monochrome silhouette weapon SVG icons', () => {
+  assert.equal(WEAPON_ICON_IDS.length, 10, '8 guns + axe + frag = 10 silhouette icons');
+  for (const w of WEAPONS) {
+    const svg = weaponIconSvg(w.id);
+    assert.ok(svg.startsWith('<svg') && svg.endsWith('</svg>'), w.id + ' valid svg');
+    assert.ok(svg.includes('fill="currentColor"'), w.id + ' inherits currentColor');
+  }
+  for (const extra of ['axe', 'frag']) {
+    const svg = weaponIconSvg(extra);
+    assert.ok(svg.startsWith('<svg') && svg.includes('fill="currentColor"'), extra + ' valid svg');
+  }
+  assert.equal(WEAPON_ICONS.haul12.includes('viewBox="0 0 24 24"'), true, 'haul12 matches ref2');
+  assert.equal(WEAPON_ICONS.axe.includes('viewBox="0 0 24 24"'), true, 'axe matches ref1');
+});
+
+console.log('modes + armory + weapons + contracts + anim + combo + handling + reactions + realism + v2.3 + v2.4 icons self-test ok (' + n + ' groups)');

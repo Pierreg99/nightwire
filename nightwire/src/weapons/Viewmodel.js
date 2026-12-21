@@ -109,20 +109,37 @@ export function makeViewmodel(skin, weaponDef) {
   gun.position.set(0.15, -0.14, -0.46);
   root.add(gun);
 
+  // Tactical Hatchet / WIRE AXE matching the silhouette reference (pommel seam, handle, bearded blade, rear poll)
   const knife = new THREE.Group();
   knife.name = 'knife';
-  const blade = new THREE.Mesh(
-    new THREE.BoxGeometry(0.008, 0.024, 0.24),
-    new THREE.MeshStandardMaterial({ color: 0xc8d2dc, metalness: 0.92, roughness: 0.14 }),
-  );
-  const spine = boxMesh(0.012, 0.008, 0.2, new THREE.MeshStandardMaterial({ color: 0x1a1e22, metalness: 0.7, roughness: 0.35 }));
-  spine.position.set(0, 0.01, 0.02);
-  const guard = boxMesh(0.018, 0.044, 0.012, new THREE.MeshStandardMaterial({ color: 0x202428, metalness: 0.8, roughness: 0.3 }));
-  guard.position.set(0, 0, 0.11);
-  const handle = boxMesh(0.024, 0.03, 0.095, new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.75 }));
-  handle.position.z = 0.16;
-  knife.add(blade, spine, guard, handle);
-  knife.position.set(0.16, -0.18, -0.4);
+  const axeMat = new THREE.MeshStandardMaterial({ color: 0x0f241a, metalness: 0.62, roughness: 0.34 });
+  const axeEdge = new THREE.MeshStandardMaterial({ color: 0xb8c8c0, metalness: 0.92, roughness: 0.16 });
+  const axeGrip = new THREE.MeshStandardMaterial({ color: 0x0b1f16, metalness: 0.15, roughness: 0.72 });
+  const handle = boxMesh(0.024, 0.24, 0.032, axeGrip);
+  handle.position.set(0, 0, 0);
+  const pommel = boxMesh(0.03, 0.036, 0.042, axeMat);
+  pommel.position.set(0, -0.145, 0);
+  const collar = boxMesh(0.034, 0.068, 0.056, axeMat);
+  collar.position.set(0, 0.148, 0);
+  const poll = boxMesh(0.026, 0.044, 0.022, axeMat);
+  poll.position.set(0, 0.154, 0.042);
+  const bShape = new THREE.Shape();
+  bShape.moveTo(0, 0.032);
+  bShape.quadraticCurveTo(0.072, 0.048, 0.115, 0.062);
+  bShape.quadraticCurveTo(0.128, -0.015, 0.088, -0.085);
+  bShape.quadraticCurveTo(0.048, -0.055, 0, -0.028);
+  bShape.closePath();
+  const bladeGeo = new THREE.ExtrudeGeometry(bShape, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2 });
+  bladeGeo.center();
+  const blade = new THREE.Mesh(bladeGeo, axeMat);
+  blade.rotation.y = Math.PI / 2;
+  blade.position.set(0, 0.138, -0.068);
+  const edge = boxMesh(0.005, 0.132, 0.01, axeEdge);
+  edge.position.set(0, 0.132, -0.124);
+  edge.rotation.x = 0.18;
+  knife.add(handle, pommel, collar, poll, blade, edge);
+  knife.position.set(0.16, -0.16, -0.38);
+  knife.rotation.set(-0.35, 0.12, 0.08);
   knife.visible = false;
   root.add(knife);
 
@@ -135,8 +152,8 @@ export function makeGun(def, skin) {
   const spec = weaponSpecFor(def);
 
   // PBR material palette: parkerized receiver, matte black barrel, brushed steel bolt, textured polymer, walnut wood, brass
-  const baseCol = new THREE.Color(def?.color || skin?.weapon || '#2a3238');
-  const gunmetal = new THREE.MeshStandardMaterial({ color: baseCol, metalness: 0.68, roughness: 0.34 });
+  const baseCol = new THREE.Color(def?.color || skin?.weapon || '#0f2219').lerp(new THREE.Color(0x0b1f16), 0.35);
+  const gunmetal = new THREE.MeshStandardMaterial({ color: baseCol, metalness: 0.68, roughness: 0.32 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x111418, metalness: 0.58, roughness: 0.38 });
   const steel = new THREE.MeshStandardMaterial({ color: 0x7c8690, metalness: 0.88, roughness: 0.22 });
   const poly = new THREE.MeshStandardMaterial({ color: 0x181b1f, metalness: 0.08, roughness: 0.76 });
@@ -235,15 +252,17 @@ export function makeGun(def, skin) {
     const pump = new THREE.Group(); pump.name = 'pump'; pump.position.set(0, -0.006, -0.23);
     const pCore = cyl(0.026, 0.026, 0.16, wood, 12);
     pump.add(pCore);
-    for (let i = -3; i <= 3; i++) {
-      const rib = cyl(0.0285, 0.0285, 0.01, dark, 12); rib.position.z = i * 0.021;
+    // 8-rib segmented pump forend echoing the silhouette reference
+    for (let i = 0; i < 8; i++) {
+      const rib = cyl(0.029, 0.029, 0.012, dark, 12); rib.position.z = -0.07 + i * 0.02;
       pump.add(rib);
     }
     const mag = boxMesh(0.03, 0.04, 0.12, dark); mag.position.set(0, -0.024, -0.08); mag.name = 'mag';
     const stock = boxMesh(0.044, 0.078, 0.24, wood); stock.position.set(0, -0.02, 0.25); stock.rotation.x = -0.14;
-    const pad = boxMesh(0.046, 0.084, 0.022, poly); pad.position.set(0, -0.034, 0.37);
+    const pad = boxMesh(0.046, 0.084, 0.02, poly); pad.position.set(0, -0.036, 0.382);
+    const port = boxMesh(0.008, 0.022, 0.072, steel); port.position.set(0.03, 0.02, -0.01);
     const bead = new THREE.Mesh(new THREE.SphereGeometry(0.004, 8, 8), accent); bead.position.set(0, 0.048, -0.49);
-    g.add(rec, barrel, tube, clamp, shield, bolt, pump, mag, stock, pad, bead);
+    g.add(rec, barrel, tube, clamp, shield, bolt, pump, mag, stock, pad, port, bead);
     addGrip(0.12, -0.068, 0.32, 0.036);
   } else if (id === 'nord6') {
     // NORD-6: Precision 7.62 NATO DMR — long fluted barrel, multi-baffle brake, free-float vented handguard, magnified scope, folded bipod, cheek riser stock

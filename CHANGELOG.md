@@ -2,6 +2,14 @@
 
 All notable changes to NIGHTWIRE. Versions follow semver; the Android versionCode is `major*10000 + minor*100 + patch`.
 
+## [2.4.0] — 2026-12-21 — Monochrome Silhouette Weapon Style, Stencil Icon Set & Tactical Hatchet
+
+### Added (branch `style/silhouette-weapons-v2.4-20261221`, builds on v2.2.0 & v2.3.0)
+- **Bespoke 10-icon monochrome silhouette weapon SVG set** (`src/weapons/weaponIcons.mjs`, `docs/images/weapons/*.svg`): crisp 45° diagonal flat monochrome negative-space stencil icons (`#0B1F16` / `currentColor`) with razor-sharp cutout seams for ejection ports, trigger guards, segmented shrouds/ribs, optics, suppressors and magazines — covering `vpr9`, `rh47`, `kestrel`, `haul12`, `nord6`, `splice3`, `braka60`, `hush22`, `axe` (WIRE AXE), and `frag` (KNOT FRAG).
+- **HUD & Armory stencil integration** (`index.html`, `src/ui/hud.js`, `src/ui/menu.js`, `src/style.css`): active weapon silhouette badge (`#w-icon`), owned weapon slot strip (`#w-strip`), compact KNOT FRAG icon in the HUD, and crisp silhouette weapon badges on every Armory card (all 8 guns, KNOT FRAG, and WIRE AXE).
+- **3D Tactical Hatchet (WIRE AXE) & HAUL-12 refinement** (`src/weapons/Viewmodel.js`, `src/weapons/defs.js`): upgraded melee viewmodel to a dark-emerald tactical hatchet with pommel seam, handle, bearded curved blade and rear poll; refined HAUL-12 with 8-rib segmented pump forend, buttpad seam and recessed ejection port; harmonized all 8 3D weapons with a subtle `#0B1F16`-inspired dark-emerald gunmetal finish.
+- **Self-tests & version**: added unit tests for all 10 silhouette SVG icons (16 test groups total in `modes-selftest.mjs`); bumped `nightwire/package.json` to `2.4.0` (Android `versionCode` `20400`).
+
 ## [2.3.0] — 2026-12-20 — Sculpted 3D Weapons, Tactical Enemy Characters & Physical Bullets
 
 ### Added (branch `visuals/weapons-enemies-bullets-v2.3-20261220`, builds on v2.2.0)

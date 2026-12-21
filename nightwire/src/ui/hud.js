@@ -1,4 +1,5 @@
-import { fireLabel } from '../weapons/defs.js';
+import { fireLabel, WEAPONS } from '../weapons/defs.js';
+import { weaponIconSvg } from '../weapons/weaponIcons.mjs';
 
 const ZONES = { docks: 'HAFEN', strip: 'NEON-STRIP', hof: 'PLATTENBAU' };
 
@@ -24,6 +25,8 @@ export class HUD {
       compass: document.getElementById('compass'),
       modeLine: document.getElementById('mode-line'),
       frag: document.getElementById('w-frag'),
+      wicon: document.getElementById('w-icon'),
+      wstrip: document.getElementById('w-strip'),
     };
     this.subT = 0;
     this.noteT = 0;
@@ -96,6 +99,16 @@ export class HUD {
     this._set('hp', Math.round(g.health.hp), (v) => { el.hp.style.width = `${v}%`; });
     this._set('st', Math.round(g.stamina.v), (v) => { el.st.style.width = `${v}%`; });
     this._set('wname', g.weapons.def.name, (v) => { el.wname.textContent = v; });
+    this._set('wid', g.weapons.def.id, (id) => {
+      if (el.wicon) el.wicon.innerHTML = weaponIconSvg(id);
+    });
+    const ownedKey = g.weapons.def.id + '|' + [...g.weapons.owned].join(',');
+    this._set('wstrip', ownedKey, () => {
+      if (!el.wstrip) return;
+      el.wstrip.innerHTML = WEAPONS.map((w, i) => g.weapons.isOwned(i)
+        ? `<span class="ws${w.id === g.weapons.def.id ? ' on' : ''}" title="${w.name}">${weaponIconSvg(w.id)}</span>`
+        : '').join('');
+    });
     const a = g.weapons.mag;
     this._set('ammo', `${a.mag}/${a.reserve}`, () => { el.wammo.innerHTML = `<b>${a.mag}</b><span> / ${a.reserve}</span>`; });
     const fire = fireLabel(g.weapons.def);
@@ -103,7 +116,7 @@ export class HUD {
     this._set('wmode', `${stance} · ${fire}`, (v) => { el.wmode.textContent = v; });
     this._set('obj', g.director?.objective || g.story.objective, (v) => { el.obj.textContent = v; });
     this._set('modeLine', g.director?.line || '', (v) => { el.modeLine.textContent = v; el.modeLine.classList.toggle('on', !!v); });
-    this._set('frag', g.weapons.frags, (v) => { el.frag.textContent = 'FRAG ' + ('●'.repeat(Math.max(0, v)) || '—'); });
+    this._set('frag', g.weapons.frags, (v) => { el.frag.innerHTML = `<span class="frag-ico">${weaponIconSvg('frag')}</span>FRAG ${'●'.repeat(Math.max(0, v)) || '—'}`; });
     const zone = g.world.zoneAt(g.player.pos.z);
     this.zone = zone;
     this._set('zone', zone, (z) => {
