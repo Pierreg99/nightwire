@@ -1,3 +1,4 @@
+import { graphicsConfigFor } from './graphicsV25.mjs';
 import * as THREE from 'three';
 import { particleBudget, impactCount } from './cine.mjs';
 import { caliberFor, bulletDrop, shouldRicochet, ricochetDir } from '../weapons/ballistics.mjs';
@@ -101,7 +102,8 @@ export class CombatFX {
       polygonOffset: true, polygonOffsetFactor: -2,
     });
     this.decalMatWorld = new THREE.MeshBasicMaterial({
-      color: 0x121214, transparent: true, opacity: 0.85, depthWrite: false,
+      map: game.textures?.scorchDecal || null,
+      color: 0xffffff, transparent: true, opacity: 0.92, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: -2,
     });
     this.muzzleLight = new THREE.PointLight(0xffcc88, 0, 5, 2);
@@ -137,6 +139,16 @@ export class CombatFX {
     this.flashSpr.visible = false;
     game.camera.add(this.flashSpr);
     this.flashSpr.position.set(0.12, -0.16, -0.72);
+    // v2.5 volumetric muzzle flash cone
+    const coneGeo = new THREE.ConeGeometry(0.055, 0.24, 8, 1, true);
+    coneGeo.rotateX(-Math.PI / 2);
+    this.flashCone = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({
+      color: 0xffc878, transparent: true, opacity: 0.45, depthWrite: false,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    }));
+    this.flashCone.position.set(0.12, -0.16, -0.84);
+    this.flashCone.visible = false;
+    game.camera.add(this.flashCone);
 
     this.casingGeo = new THREE.CylinderGeometry(0.0055, 0.0055, 0.028, 6);
     this.shellGeo = new THREE.CylinderGeometry(0.0095, 0.0095, 0.056, 7);
@@ -160,6 +172,11 @@ export class CombatFX {
     this.flashBase = m.flash * (silent ? 0.4 : 1);
     this.flashSpr.visible = true;
     this.flashSpr.material.rotation = Math.random() * Math.PI;
+    const cfg = graphicsConfigFor(this.game.qualityProfile);
+    if (this.flashCone) {
+      this.flashCone.visible = !silent && cfg.muzzleCone && !this.game.settings.reducedFx;
+      this.flashCone.rotation.z = Math.random() * Math.PI * 2;
+    }
     this._eject(def);
     // Subtle muzzle smoke wisp
     if (muzzleWorldPos && !this.game.settings.reducedFx) {
@@ -261,6 +278,8 @@ export class CombatFX {
     const rd = ricochetDir(dir, normal);
     const end = point.clone().add(new THREE.Vector3(rd.x, rd.y, rd.z).multiplyScalar(4.5 + Math.random() * 4));
     this.bullet(point, end, defOrId, { tracer: true });
+    const cap = particleBudget(this.game.qualityProfile, false);
+    this.sparks.emit(point, normal, 8, 6.2, 0.28, 1.35, cap);
   }
 
   tracer(a, b, color = 0xffd0a0) {
@@ -288,9 +307,11 @@ export class CombatFX {
     const m = new THREE.Mesh(this.decalGeo, flesh ? this.decalMatFlesh : this.decalMatWorld);
     m.position.copy(point).addScaledVector(normal, 0.02);
     m.lookAt(point.clone().add(normal));
+    m.rotateZ(Math.random() * Math.PI * 2);
     this.game.scene.add(m);
     this.decals.push(m);
-    if (this.decals.length > 64) {
+    const maxDecals = graphicsConfigFor(this.game.qualityProfile).decalPool;
+    while (this.decals.length > maxDecals) {
       const old = this.decals.shift();
       this.game.scene.remove(old);
     }
@@ -306,11 +327,16 @@ export class CombatFX {
       this.muzzleLight.intensity = 0;
       this.muzzleLight.visible = true;
       this.flashSpr.visible = false;
+      if (this.flashCone) this.flashCone.visible = false;
     } else {
       const k = this.muzzleT / (this.muzzleDur || 0.045);
       this.muzzleLight.intensity = (this.muzzlePeak || 0) * k * k;
       this.flashSpr.scale.setScalar(this.flashBase * (0.55 + 0.45 * k));
       this.flashSpr.material.opacity = 0.35 + 0.65 * k;
+      if (this.flashCone && this.flashCone.visible) {
+        this.flashCone.material.opacity = 0.42 * k;
+        this.flashCone.scale.set(0.75 + 0.35 * k, 0.75 + 0.35 * k, 0.8 + 0.45 * k);
+      }
     }
     for (let i = this.enemyFlashes.length - 1; i >= 0; i--) {
       const f = this.enemyFlashes[i];

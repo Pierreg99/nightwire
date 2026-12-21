@@ -21,7 +21,9 @@ export function mat(tex, opts = {}) {
     transparent: opts.transparent ?? false,
     opacity: opts.opacity ?? 1,
     side: opts.side ?? THREE.FrontSide,
-    envMapIntensity: opts.envMapIntensity ?? 0.8
+    bumpMap: opts.bumpMap || null,
+    bumpScale: opts.bumpScale ?? 0.04,
+    envMapIntensity: opts.envMapIntensity ?? 0.9
   });
 }
 
@@ -151,9 +153,11 @@ export function addContainer(world, x, z, color, zone = 'docks', yaw = 0, stacke
   const y = stacked * 2.62;
   const mesh = boxMesh(6.1, 2.6, 2.5, mat(world.game.textures.container, {
     color,
-    roughness: 0.42,
-    metalness: 0.58,
-    envMapIntensity: 0.7
+    bumpMap: world.game.textures.containerBump,
+    bumpScale: 0.075,
+    roughness: 0.46,
+    metalness: 0.52,
+    envMapIntensity: 1.05
   }));
 
   mesh.rotation.y = yaw;
@@ -189,7 +193,8 @@ export function addLamp(world, x, z, color, zone, intensity = 2.4) {
   head.position.set(x, 5.15, z);
   world.add(head, zone);
 
-  const glow = glowSprite(world.game.textures.glowWarm, 2.4);
+  const isCool = (color & 0xff) > ((color >> 16) & 0xff);
+  const glow = glowSprite(isCool ? world.game.textures.glowCyan : world.game.textures.glowWarm, 2.8);
   glow.position.set(x, 5.15, z);
   world.add(glow, zone);
 
@@ -244,9 +249,12 @@ export function addBollard(world, x, z, zone = 'strip') {
 }
 
 export function addCover(world, x, z, w, h, d, zone, color = 0x3a3f44) {
-  const mesh = boxMesh(w, h, d, mat(world.game.textures.concrete, {
-    color,
-    roughness: 0.8
+  const useCrate = zone === 'docks' && world.game.textures.crate;
+  const mesh = boxMesh(w, h, d, mat(useCrate ? world.game.textures.crate : world.game.textures.concrete, {
+    color: useCrate ? 0xc8b8a2 : color,
+    bumpMap: useCrate ? world.game.textures.crateBump : null,
+    bumpScale: 0.05,
+    roughness: useCrate ? 0.74 : 0.8
   }));
 
   world.solid(mesh, x, 0, z, w, h, d, zone, 'cover');

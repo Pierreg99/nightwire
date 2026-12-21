@@ -56,9 +56,11 @@ export function buildCity(world) {
     metalness: 0.72,
     transparent: true,
     opacity: 0.92,
-    envMapIntensity: 1.6,
-    clearcoat: 0.65,
-    clearcoatRoughness: 0.12
+    bumpMap: textures.waterBump || null,
+    bumpScale: 0.06,
+    envMapIntensity: 1.95,
+    clearcoat: 0.78,
+    clearcoatRoughness: 0.1
   });
 
   const water = new THREE.Mesh(new THREE.PlaneGeometry(180, 40), waterMaterial);

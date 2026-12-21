@@ -2,6 +2,20 @@
 
 All notable changes to NIGHTWIRE. Versions follow semver; the Android versionCode is `major*10000 + minor*100 + patch`.
 
+## [2.5.0] — 2026-12-21 — Noir Harbor Graphical Overhaul (Procedural PBR, Volumetric Lighting & Combat FX)
+
+### Added (branch `visuals/graphical-overhaul-v2.5-20261221`)
+- **Procedural PBR Material & Texture Overhaul** (`src/world/textures.mjs`, `src/world/props.mjs`, `src/world/city.mjs`):
+  - Added procedural corrugated shipping container bump relief (`makeContainerBump`), weathered timber dockside cargo crates with industrial `DUISPORT // 09` stencils (`makeCrateTex`, `makeCrateBump`), tiled harbor water ripple bump maps (`makeWaterBump`), and radial charred bullet-impact scorch/pockmark decals (`makeScorchDecal`).
+  - Fixed `makeNightEnv()` to populate the full 2048×1024 equirectangular noir harbor reflection environment, sharpening metallic & wet-asphalt reflections across the entire district.
+- **Cinematic Noir Harbor Lighting & Atmosphere** (`src/world/props.mjs`):
+  - Color-matched streetlamp glow halos (`glowCyan` for cool dock lamps, `glowWarm` for sodium-amber lamps) with scaled volumetric cones and richer harbor water reflections (`envMapIntensity: 1.95`).
+- **Upgraded Combat & Full-Color 3D Weapon Visuals** (`src/fx/CombatFX.js`, `src/weapons/Viewmodel.js`):
+  - Added a volumetric additive muzzle flash cone alongside dynamic muzzle point-lights and rising smoke wisps, boosted ricochet spark bursts, and upgraded surface bullet-impact decals to rotated radial scorch marks with quality-scaled pooling.
+  - Enhanced PBR specular/environment sheen on all 8 full-color multi-tone 3D weapons and the 3D WIRE AXE (strictly preserving v2.4.1 multi-tone colors).
+- **Quality Scaling & Self-Tests** (`src/fx/graphicsV25.mjs`, `src/modes/modes-selftest.mjs`):
+  - Added pure Node-safe tier scaling (`GRAPHICS_V25_TIERS` across ULTRA / HIGH / MEDIUM / MOBILE) and a dedicated v2.5 test group (17/17 groups passing); bumped `nightwire/package.json` to `2.5.0` (Android `versionCode` `20500`).
+
 ## [2.4.1] — 2026-12-21 — Full-Color Multi-Tone Vector Weapon Set & Restored Multi-Tone 3D Weapons
 
 ### Changed (branch `style/silhouette-weapons-v2.4-20261221`, updates PR #8)

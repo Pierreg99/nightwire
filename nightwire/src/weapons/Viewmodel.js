@@ -113,7 +113,7 @@ export function makeViewmodel(skin, weaponDef) {
   const knife = new THREE.Group();
   knife.name = 'knife';
   const axeMat = new THREE.MeshStandardMaterial({ color: 0x2c3842, metalness: 0.68, roughness: 0.32 });
-  const axeEdge = new THREE.MeshStandardMaterial({ color: 0xd8e4ec, metalness: 0.94, roughness: 0.14 });
+  const axeEdge = new THREE.MeshStandardMaterial({ color: 0xd8e4ec, metalness: 0.94, roughness: 0.14, envMapIntensity: 1.65 });
   const axeGrip = new THREE.MeshStandardMaterial({ color: 0x9e5830, metalness: 0.06, roughness: 0.68 });
   const handle = boxMesh(0.024, 0.24, 0.032, axeGrip);
   handle.position.set(0, 0, 0);
@@ -153,17 +153,17 @@ export function makeGun(def, skin) {
 
   // Multi-tone tactical PBR material palette matching the full-color SVG weapon icons
   const baseCol = new THREE.Color(def?.color || skin?.weapon || '#2b343d');
-  const gunmetal = new THREE.MeshStandardMaterial({ color: baseCol, metalness: 0.64, roughness: 0.32 });
+  const gunmetal = new THREE.MeshStandardMaterial({ color: baseCol, metalness: 0.64, roughness: 0.3, envMapIntensity: 1.35 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x161b22, metalness: 0.54, roughness: 0.4 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0x9fb0be, metalness: 0.88, roughness: 0.2 });
-  const stainless = new THREE.MeshStandardMaterial({ color: 0xc2cdd6, metalness: 0.9, roughness: 0.18 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x9fb0be, metalness: 0.88, roughness: 0.18, envMapIntensity: 1.55 });
+  const stainless = new THREE.MeshStandardMaterial({ color: 0xc2cdd6, metalness: 0.9, roughness: 0.16, envMapIntensity: 1.65 });
   const poly = new THREE.MeshStandardMaterial({ color: 0x1f262e, metalness: 0.1, roughness: 0.74 });
   const wood = new THREE.MeshStandardMaterial({ color: 0x96532a, metalness: 0.04, roughness: 0.58 });
   const bakelite = new THREE.MeshStandardMaterial({ color: 0xc85a28, metalness: 0.08, roughness: 0.5 });
   const olive = new THREE.MeshStandardMaterial({ color: 0x4f5f42, metalness: 0.22, roughness: 0.6 });
   const tan = new THREE.MeshStandardMaterial({ color: 0xb89364, metalness: 0.12, roughness: 0.66 });
   const navy = new THREE.MeshStandardMaterial({ color: 0x283a4e, metalness: 0.58, roughness: 0.34 });
-  const brass = new THREE.MeshStandardMaterial({ color: 0xe8b84b, metalness: 0.92, roughness: 0.2 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0xe8b84b, metalness: 0.92, roughness: 0.18, envMapIntensity: 1.55 });
   const accent = new THREE.MeshStandardMaterial({
     color: spec.reticleColor, emissive: spec.reticleColor, emissiveIntensity: 1.05, roughness: 0.28,
   });
