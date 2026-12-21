@@ -92,7 +92,8 @@ export class ModeDirector {
     this.queue = this.spec.enemies.slice();
     this.spawnT = 0.4;
     this.state = 'wave';
-    g.hud.notify(this.spec.boss ? 'WAVE ' + n + ' · HEAVIES INBOUND' : 'WAVE ' + n);
+    g.hud.notify(this.spec.boss ? 'WAVE ' + n + ' · WARDEN KRAUSE INBOUND' : 'WAVE ' + n);
+    if (this.spec.boss) this.spawnBoss();
     g.audio?.heat(2);
     if (this.spec.boss) g.hud.subtitle('KITE', 'Heavy armour on the quay. Frags, then aim for the visor.');
   }
@@ -163,6 +164,19 @@ export class ModeDirector {
       }
     }
     this.line = 'WAVE ' + Math.max(1, this.wave) + ' · SCORE ' + this.stats.score.toLocaleString('en-US');
+  }
+
+  /** Spawn the 3-phase Harbor Boss (WARDEN KRAUSE // DOCK ENFORCER). */
+  spawnBoss(x, z) {
+    const g = this.game;
+    const spot = (typeof x === 'number' && typeof z === 'number')
+      ? new THREE.Vector3(x, 0, z)
+      : this._spawnPoint();
+    const boss = g.npcs.spawnBoss(spot.x, spot.z, { tag: this.id === 'survival' ? 'wave' : 'boss' });
+    g.hud.notify('BOSS ENCOUNTER · WARDEN KRAUSE // DOCK ENFORCER');
+    g.hud.subtitle('KITE', 'Warden Krause on the dock. Aim for his visor or chest reactor — slide out of shock rings!');
+    g.audio?.heat(3);
+    return boss;
   }
 
   // ---------- WIRE RUN (time trial) ----------

@@ -459,3 +459,41 @@ body:not(.in-game) #touch { display: none !important; }
   .w-stencil { width: 44px; height: 44px; padding: 3px; }
   .w-strip { display: none; }
 }
+
+/* v2.6.0 Boss HUD & Tactical AI Callout */
+#boss-hud {
+  position: absolute; top: max(62px, calc(46px + env(safe-area-inset-top))); left: 50%;
+  transform: translateX(-50%); width: min(460px, 78vw);
+  padding: 9px 14px 8px; border-radius: 7px;
+  background: linear-gradient(180deg, rgba(16, 12, 18, 0.92), rgba(10, 14, 20, 0.95));
+  border: 1.5px solid rgba(255, 45, 85, 0.65);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6), 0 0 18px rgba(255, 34, 68, 0.22);
+  pointer-events: none; z-index: 6;
+}
+#boss-hud.weak-hit {
+  border-color: #ffcc44;
+  box-shadow: 0 4px 24px rgba(255, 204, 68, 0.55);
+}
+#boss-hud .boss-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 5px; }
+#boss-hud .boss-name { font-size: 14px; font-weight: 700; letter-spacing: 0.2em; color: #ffedf0; }
+#boss-hud .boss-phase { font-size: 10px; font-weight: 700; letter-spacing: 0.14em; color: #ff5c7a; }
+#boss-hud .boss-track { height: 9px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+#boss-hud #boss-fill {
+  display: block; height: 100%; width: 100%;
+  background: linear-gradient(90deg, #ff1e42, #ff6a3d, #ffb84d);
+  transition: width 120ms linear;
+}
+#boss-hud .boss-sub { margin-top: 4px; font-size: 9px; letter-spacing: 0.16em; color: #9ab2c4; text-align: center; }
+
+#ai-callout {
+  position: absolute; top: 132px; left: 50%; transform: translateX(-50%);
+  padding: 4px 10px; border-radius: 4px;
+  background: rgba(12, 18, 26, 0.84); border: 1px solid rgba(62, 224, 255, 0.45);
+  color: #3ee0ff; font-size: 10px; font-weight: 700; letter-spacing: 0.2em;
+  pointer-events: none; z-index: 5;
+}
+body.touch-on #boss-hud { top: calc(108px + env(safe-area-inset-top)); width: min(320px, 60vw); padding: 6px 10px; }
+body.touch-on #boss-hud .boss-name { font-size: 11px; }
+body.touch-on #boss-hud .boss-phase { font-size: 9px; }
+body.touch-on #boss-hud .boss-sub { display: none; }
+body.touch-on #ai-callout { top: calc(154px + env(safe-area-inset-top)); font-size: 9px; }

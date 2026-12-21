@@ -5,7 +5,7 @@
 <p align="center">
   <b>Tactical first-person shooter in a rain-soaked night city.</b><br>
   Neo-Duisburg, Rhein-Ruhr district · Three.js + Vite · Browser, Windows, Linux, Android<br>
-  <a href="https://github.com/Pierreg99/nightwire/releases/latest"><b>Download v2.5.0</b></a> ·
+  <a href="https://github.com/Pierreg99/nightwire/releases/latest"><b>Download v2.6.0</b></a> ·
   <a href="#game-modes">Modes</a> ·
   <a href="#arsenal">Arsenal</a> ·
   <a href="#controls">Controls</a> ·
@@ -45,7 +45,7 @@ Every run ends on a results card with grade (S–D, or the medal in WIRE RUN), k
 
 ## Cinematic pass (unreleased, on `main` after review)
 
-A realism and gun-feel pass on top of 2.5.0 — no new release download yet:
+A realism and gun-feel pass on top of 2.6.0 — no new release download yet:
 
 - **Graphics realism, tier-gated** (ULTRA → MOBILE / APK): wet and glossy surfaces get a stronger environment-reflection boost so neon pools on the street, every texture slot (normal/roughness/metalness, not just colour) gets the tier anisotropy, image-based lighting and sky sharpness follow the preset, and shadow softness is tuned per tier. ACES tone mapping, height fog, GTAO, bloom and lens rain from earlier passes stay.
 - **Shooting animation**: exponential recoil kick with pattern roll, staged reload (mag drops, hangs, seats with a tap; support hand follows), weapon-raise on switch, smooth ADS blend driving gun pose, spread and FOV together, muzzle flash and light that fall off together (dimmer for the suppressed HUSH-22), and impact particles that now actually integrate.
@@ -101,18 +101,18 @@ From wave 4 enemy HP grows 6 % per wave. All of them hunt you around cover inste
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/tablet-menu.jpg" alt="Tablet menu"><br><sub>Tablet (iPad emulation) — the menu with all four modes.</sub></td>
-<td width="50%"><img src="docs/images/v22-docks-rain.jpg" alt="v2.5.0 rainy docks with wet asphalt reflections and neon fog"><br><sub>v2.5.0 realism pass — rainy Hafen docks with wet-asphalt specular response, soft raindrop ground glints, volumetric light shafts and dynamic lighting.</sub></td>
+<td width="50%"><img src="docs/images/v22-docks-rain.jpg" alt="v2.6.0 rainy docks with wet asphalt reflections and neon fog"><br><sub>v2.6.0 realism pass — rainy Hafen docks with wet-asphalt specular response, soft raindrop ground glints, volumetric light shafts and dynamic lighting.</sub></td>
 </tr>
 </table>
 
 The touch cluster only shows during a run, so the menu cards are always tappable. Phones in landscape get a compact menu. Touch tracks every finger separately (stick, look pad and FIRE at once).
 
-## v2.5.0 Full-Color Vector Weapon Style & Tactical Hatchet
+## v2.6.0 Full-Color Vector Weapon Style & Tactical Hatchet
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/v24-weapon-icons.jpg" alt="NIGHTWIRE v2.5.0 full-color flat-vector weapon icon set (10 assets)"><br><sub>v2.5.0 Weapon Icon Set — 10 bespoke monochrome negative-space stencil SVGs (#0B1F16, 45° diagonal angle) for all 8 firearms, WIRE AXE and KNOT FRAG.</sub></td>
-<td width="50%"><img src="docs/images/v24-armory.jpg" alt="NIGHTWIRE v2.5.0 Armory catalog with full-color flat-vector weapon cards"><br><sub>Armory — every weapon card displays its crisp silhouette stencil badge; active weapon silhouette, slot strip and frag icon also appear on the live HUD.</sub></td>
+<td width="50%"><img src="docs/images/v24-weapon-icons.jpg" alt="NIGHTWIRE v2.6.0 full-color flat-vector weapon icon set (10 assets)"><br><sub>v2.6.0 Weapon Icon Set — 10 bespoke monochrome negative-space stencil SVGs (#0B1F16, 45° diagonal angle) for all 8 firearms, WIRE AXE and KNOT FRAG.</sub></td>
+<td width="50%"><img src="docs/images/v24-armory.jpg" alt="NIGHTWIRE v2.6.0 Armory catalog with full-color flat-vector weapon cards"><br><sub>Armory — every weapon card displays its crisp silhouette stencil badge; active weapon silhouette, slot strip and frag icon also appear on the live HUD.</sub></td>
 </tr>
 </table>
 
@@ -123,8 +123,8 @@ The touch cluster only shows during a run, so the menu cards are always tappable
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/v23-weapon-vpr9.jpg" alt="v2.5.0 sculpted VPR-9 viewmodel with holographic optic and Picatinny rail"><br><sub>v2.5.0 Weapon Design — VPR-9 with holographic optic, Picatinny rail, folded wire stock and reciprocating bolt (all 8 guns have distinct 3D silhouettes).</sub></td>
-<td width="50%"><img src="docs/images/v23-enforcer.jpg" alt="v2.5.0 armored Enforcer with glowing cyan visor, plate carrier, pouches and shoulder pauldrons"><br><sub>v2.5.0 Enemy Characters — Enforcer with ballistic helmet, glowing visor, comms, plate carrier, 3 mag pouches, shoulder pauldrons, knee pads and 3D rifle.</sub></td>
+<td width="50%"><img src="docs/images/v23-weapon-vpr9.jpg" alt="v2.6.0 sculpted VPR-9 viewmodel with holographic optic and Picatinny rail"><br><sub>v2.6.0 Weapon Design — VPR-9 with holographic optic, Picatinny rail, folded wire stock and reciprocating bolt (all 8 guns have distinct 3D silhouettes).</sub></td>
+<td width="50%"><img src="docs/images/v23-enforcer.jpg" alt="v2.6.0 armored Enforcer with glowing cyan visor, plate carrier, pouches and shoulder pauldrons"><br><sub>v2.6.0 Enemy Characters — Enforcer with ballistic helmet, glowing visor, comms, plate carrier, 3 mag pouches, shoulder pauldrons, knee pads and 3D rifle.</sub></td>
 </tr>
 </table>
 
@@ -136,8 +136,8 @@ The touch cluster only shows during a run, so the menu cards are always tappable
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/v22-blackout.jpg" alt="v2.5.0 BLACKOUT survival with side contracts and wet reflections"><br><sub>BLACKOUT (v2.5.0) — rotating side contracts on HUD, wet-street neon reflections and soft raindrop splashes.</sub></td>
-<td width="50%"><img src="docs/images/v22-viewmodel.jpg" alt="v2.5.0 first-person hands and weapon viewmodel"><br><sub>First-person viewmodel — smooth ADS blend, idle breathing sway, staged tactical/empty reload, tactical slide cant and KNOT frag throw motion.</sub></td>
+<td width="50%"><img src="docs/images/v22-blackout.jpg" alt="v2.6.0 BLACKOUT survival with side contracts and wet reflections"><br><sub>BLACKOUT (v2.6.0) — rotating side contracts on HUD, wet-street neon reflections and soft raindrop splashes.</sub></td>
+<td width="50%"><img src="docs/images/v22-viewmodel.jpg" alt="v2.6.0 first-person hands and weapon viewmodel"><br><sub>First-person viewmodel — smooth ADS blend, idle breathing sway, staged tactical/empty reload, tactical slide cant and KNOT frag throw motion.</sub></td>
 </tr>
 </table>
 
@@ -170,12 +170,12 @@ More (editors, graphics presets, accessibility): [nightwire/README.md](nightwire
 
 | Platform | File | Notes |
 |---|---|---|
-| Windows x64 | [`nightwire-2.5.0-win-x64-setup.exe`](https://github.com/Pierreg99/nightwire/releases/download/v2.5.0/nightwire-2.5.0-win-x64-setup.exe) | Installer (choose folder, desktop shortcut). Not code-signed: SmartScreen will warn → *More info → Run anyway*. |
-| Windows x64 | [`nightwire-2.5.0-win-x64-portable.exe`](https://github.com/Pierreg99/nightwire/releases/download/v2.5.0/nightwire-2.5.0-win-x64-portable.exe) | No install, just run. Not code-signed. |
-| Linux x64 | [`nightwire-2.5.0-linux-x86_64.AppImage`](https://github.com/Pierreg99/nightwire/releases/download/v2.5.0/nightwire-2.5.0-linux-x86_64.AppImage) | `chmod +x` and run. |
-| Linux x64 | [`nightwire-2.5.0-linux-amd64.deb`](https://github.com/Pierreg99/nightwire/releases/download/v2.5.0/nightwire-2.5.0-linux-amd64.deb) | `sudo apt install ./nightwire-2.5.0-linux-amd64.deb` |
-| Android 7+ | [`nightwire-2.5.0-debug.apk`](https://github.com/Pierreg99/nightwire/releases/download/v2.5.0/nightwire-2.5.0-debug.apk) | Debug-signed APK for sideloading (allow "install unknown apps"). Not for the Play Store. |
-| All | [`SHA256SUMS.txt`](https://github.com/Pierreg99/nightwire/releases/download/v2.5.0/SHA256SUMS.txt) | `sha256sum -c SHA256SUMS.txt` |
+| Windows x64 | [`nightwire-2.6.0-win-x64-setup.exe`](https://github.com/Pierreg99/nightwire/releases/download/v2.6.0/nightwire-2.6.0-win-x64-setup.exe) | Installer (choose folder, desktop shortcut). Not code-signed: SmartScreen will warn → *More info → Run anyway*. |
+| Windows x64 | [`nightwire-2.6.0-win-x64-portable.exe`](https://github.com/Pierreg99/nightwire/releases/download/v2.6.0/nightwire-2.6.0-win-x64-portable.exe) | No install, just run. Not code-signed. |
+| Linux x64 | [`nightwire-2.6.0-linux-x86_64.AppImage`](https://github.com/Pierreg99/nightwire/releases/download/v2.6.0/nightwire-2.6.0-linux-x86_64.AppImage) | `chmod +x` and run. |
+| Linux x64 | [`nightwire-2.6.0-linux-amd64.deb`](https://github.com/Pierreg99/nightwire/releases/download/v2.6.0/nightwire-2.6.0-linux-amd64.deb) | `sudo apt install ./nightwire-2.6.0-linux-amd64.deb` |
+| Android 7+ | [`nightwire-2.6.0-debug.apk`](https://github.com/Pierreg99/nightwire/releases/download/v2.6.0/nightwire-2.6.0-debug.apk) | Debug-signed APK for sideloading (allow "install unknown apps"). Not for the Play Store. |
+| All | [`SHA256SUMS.txt`](https://github.com/Pierreg99/nightwire/releases/download/v2.6.0/SHA256SUMS.txt) | `sha256sum -c SHA256SUMS.txt` |
 
 Or play in the browser from source (below). The desktop builds run fully offline.
 
@@ -217,7 +217,7 @@ nightwire/
 - The Android APK is **debug-signed**. Android refuses to update an install signed with a different key: uninstall an older NIGHTWIRE first (local progress on that device is lost).
 - Windows builds are unsigned and were built on Linux (wine); they were not started on a real Windows machine for this release.
 - Textures are procedural; a few optional photo textures (`/assets/tex/*.jpg`) are not in the repo and fall back to the procedural versions.
-- Screenshots in this README are real frames from the v2.1.0 and v2.5.0 builds (headless Chrome, SwiftShader software rendering); none are faked. On a dedicated GPU the game renders at higher frame rates and sharper post-processing.
+- Screenshots in this README are real frames from the v2.1.0 and v2.6.0 builds (headless Chrome, SwiftShader software rendering); none are faked. On a dedicated GPU the game renders at higher frame rates and sharper post-processing.
 
 ## Changelog
 
