@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { boxMesh } from '../world/props.mjs';
-import { LOOK } from '../fx/look.mjs';
 import { FPArms } from './FPArms.mjs';
+import { weaponSpecFor } from './weaponSpecs.mjs';
 
 function presentHeld(root) {
   root.frustumCulled = false;
@@ -16,9 +16,92 @@ function presentHeld(root) {
   return root;
 }
 
+function cyl(rT, rB, len, mat, seg = 12) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rT, rB, len, seg), mat);
+  m.rotation.x = Math.PI / 2;
+  return m;
+}
+
+function addPicatinny(parent, y, zStart, zEnd, darkMat, steelMat) {
+  const len = Math.abs(zEnd - zStart);
+  const zMid = (zStart + zEnd) * 0.5;
+  const base = boxMesh(0.022, 0.008, len, darkMat);
+  base.position.set(0, y, zMid);
+  parent.add(base);
+  const teeth = Math.max(3, Math.floor(len / 0.022));
+  for (let i = 0; i < teeth; i++) {
+    const t = boxMesh(0.024, 0.005, 0.009, steelMat);
+    t.position.set(0, y + 0.0055, zStart - (i + 0.5) * (len / teeth));
+    parent.add(t);
+  }
+}
+
+function addTriggerGuard(parent, y, z, darkMat, steelMat) {
+  const bot = boxMesh(0.016, 0.006, 0.052, darkMat);
+  bot.position.set(0, y - 0.032, z - 0.022);
+  const front = boxMesh(0.016, 0.032, 0.006, darkMat);
+  front.position.set(0, y - 0.017, z - 0.046);
+  const trig = boxMesh(0.006, 0.022, 0.006, steelMat);
+  trig.position.set(0, y - 0.014, z - 0.018);
+  trig.rotation.x = -0.35;
+  parent.add(bot, front, trig);
+}
+
+function addHoloOptic(parent, y, z, darkMat, reticleColor) {
+  const grp = new THREE.Group();
+  grp.position.set(0, y, z);
+  const base = boxMesh(0.03, 0.012, 0.064, darkMat);
+  const wallL = boxMesh(0.005, 0.032, 0.052, darkMat); wallL.position.set(-0.015, 0.02, 0);
+  const wallR = boxMesh(0.005, 0.032, 0.052, darkMat); wallR.position.set(0.015, 0.02, 0);
+  const hood = boxMesh(0.034, 0.005, 0.046, darkMat); hood.position.set(0, 0.036, 0);
+  const lens = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.024, 0.024),
+    new THREE.MeshBasicMaterial({ color: reticleColor, transparent: true, opacity: 0.14, side: THREE.DoubleSide }),
+  );
+  lens.position.set(0, 0.02, -0.012);
+  const dot = new THREE.Mesh(
+    new THREE.SphereGeometry(0.0022, 8, 8),
+    new THREE.MeshBasicMaterial({ color: reticleColor }),
+  );
+  dot.position.set(0, 0.02, -0.011);
+  grp.add(base, wallL, wallR, hood, lens, dot);
+  parent.add(grp);
+}
+
+function addScopeOptic(parent, y, z, darkMat, steelMat, reticleColor) {
+  const grp = new THREE.Group();
+  grp.position.set(0, y, z);
+  const mount1 = boxMesh(0.024, 0.024, 0.016, steelMat); mount1.position.set(0, 0.012, 0.045);
+  const mount2 = boxMesh(0.024, 0.024, 0.016, steelMat); mount2.position.set(0, 0.012, -0.045);
+  const tube = cyl(0.014, 0.014, 0.22, darkMat, 14); tube.position.set(0, 0.03, 0);
+  const obj = cyl(0.021, 0.015, 0.065, darkMat, 16); obj.position.set(0, 0.03, -0.125);
+  const ocu = cyl(0.017, 0.015, 0.05, darkMat, 14); ocu.position.set(0, 0.03, 0.11);
+  const turretT = cyl(0.008, 0.008, 0.018, steelMat, 10); turretT.rotation.x = 0; turretT.position.set(0, 0.046, 0);
+  const turretS = cyl(0.007, 0.007, 0.016, steelMat, 10); turretS.rotation.z = Math.PI / 2; turretS.position.set(0.018, 0.03, 0);
+  const lens = new THREE.Mesh(
+    new THREE.CircleGeometry(0.014, 14),
+    new THREE.MeshBasicMaterial({ color: reticleColor, transparent: true, opacity: 0.24, side: THREE.DoubleSide }),
+  );
+  lens.position.set(0, 0.03, 0.136);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.002, 8, 8), new THREE.MeshBasicMaterial({ color: reticleColor }));
+  dot.position.set(0, 0.03, 0.134);
+  grp.add(mount1, mount2, tube, obj, ocu, turretT, turretS, lens, dot);
+  parent.add(grp);
+}
+
+function addTritiumSights(parent, y, zRear, zFront, darkMat, dotColor) {
+  const dotMat = new THREE.MeshBasicMaterial({ color: dotColor });
+  const rearL = boxMesh(0.007, 0.014, 0.01, darkMat); rearL.position.set(-0.009, y, zRear);
+  const rearR = boxMesh(0.007, 0.014, 0.01, darkMat); rearR.position.set(0.009, y, zRear);
+  const dL = new THREE.Mesh(new THREE.SphereGeometry(0.0018, 6, 6), dotMat); dL.position.set(-0.009, y + 0.003, zRear + 0.005);
+  const dR = new THREE.Mesh(new THREE.SphereGeometry(0.0018, 6, 6), dotMat); dR.position.set(0.009, y + 0.003, zRear + 0.005);
+  const front = boxMesh(0.005, 0.018, 0.008, darkMat); front.position.set(0, y + 0.002, zFront);
+  const dF = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 6, 6), dotMat); dF.position.set(0, y + 0.008, zFront + 0.004);
+  parent.add(rearL, rearR, dL, dR, front, dF);
+}
+
 export function makeViewmodel(skin, weaponDef) {
   const root = new THREE.Group();
-  // Hands, wrists and sleeves: see FPArms (anchored to the gun every frame).
   root.userData.arms = new FPArms(root, skin);
 
   const gun = makeGun(weaponDef, skin);
@@ -29,15 +112,16 @@ export function makeViewmodel(skin, weaponDef) {
   const knife = new THREE.Group();
   knife.name = 'knife';
   const blade = new THREE.Mesh(
-    new THREE.BoxGeometry(0.02, 0.012, 0.26),
-    new THREE.MeshStandardMaterial({ color: 0xc8d0d8, metalness: 0.9, roughness: 0.12 }),
+    new THREE.BoxGeometry(0.008, 0.024, 0.24),
+    new THREE.MeshStandardMaterial({ color: 0xc8d2dc, metalness: 0.92, roughness: 0.14 }),
   );
-  const handle = new THREE.Mesh(
-    new THREE.BoxGeometry(0.028, 0.03, 0.08),
-    new THREE.MeshStandardMaterial({ color: 0x1a1c1e, roughness: 0.6 }),
-  );
-  handle.position.z = 0.14;
-  knife.add(blade, handle);
+  const spine = boxMesh(0.012, 0.008, 0.2, new THREE.MeshStandardMaterial({ color: 0x1a1e22, metalness: 0.7, roughness: 0.35 }));
+  spine.position.set(0, 0.01, 0.02);
+  const guard = boxMesh(0.018, 0.044, 0.012, new THREE.MeshStandardMaterial({ color: 0x202428, metalness: 0.8, roughness: 0.3 }));
+  guard.position.set(0, 0, 0.11);
+  const handle = boxMesh(0.024, 0.03, 0.095, new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.75 }));
+  handle.position.z = 0.16;
+  knife.add(blade, spine, guard, handle);
   knife.position.set(0.16, -0.18, -0.4);
   knife.visible = false;
   root.add(knife);
@@ -47,110 +131,268 @@ export function makeViewmodel(skin, weaponDef) {
 
 export function makeGun(def, skin) {
   const g = new THREE.Group();
-  const col = new THREE.Color(skin.weapon || '#2a3238');
-  const body = new THREE.MeshStandardMaterial({ color: col, metalness: 0.72, roughness: 0.28 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x0c0e10, metalness: 0.55, roughness: 0.36 });
-  const poly = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.7, metalness: 0.06 });
-  const pistol = def.type === 'pistol';
-  const shotgun = def.type === 'shotgun';
-  const dmr = def.type === 'dmr';
-  const smg = def.type === 'smg';
-  const rifle = def.type === 'rifle';
-  const trace = LOOK.tracer[def.type] || LOOK.tracer.rifle;
-  const edge = new THREE.MeshStandardMaterial({ color: trace, emissive: trace, emissiveIntensity: 1.15, roughness: 0.32 });
-  const recLen = pistol ? 0.18 : shotgun ? 0.32 : dmr ? 0.5 : smg ? 0.26 : 0.42;
-  const recW = shotgun ? 0.1 : pistol ? 0.05 : smg ? 0.055 : 0.072;
-  const barrelLen = pistol ? 0.12 : shotgun ? 0.22 : dmr ? 0.48 : smg ? 0.16 : 0.32;
-  const barrelR = shotgun ? 0.022 : pistol ? 0.011 : dmr ? 0.012 : 0.014;
+  const id = def?.id || 'rh47';
+  const spec = weaponSpecFor(def);
 
-  const rec = boxMesh(recW, pistol ? 0.085 : shotgun ? 0.1 : 0.09, recLen, body);
-  rec.position.y = 0;
-  g.add(rec);
+  // PBR material palette: parkerized receiver, matte black barrel, brushed steel bolt, textured polymer, walnut wood, brass
+  const baseCol = new THREE.Color(def?.color || skin?.weapon || '#2a3238');
+  const gunmetal = new THREE.MeshStandardMaterial({ color: baseCol, metalness: 0.68, roughness: 0.34 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x111418, metalness: 0.58, roughness: 0.38 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x7c8690, metalness: 0.88, roughness: 0.22 });
+  const poly = new THREE.MeshStandardMaterial({ color: 0x181b1f, metalness: 0.08, roughness: 0.76 });
+  const wood = new THREE.MeshStandardMaterial({ color: 0x5c3720, metalness: 0.04, roughness: 0.62 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0xd4a644, metalness: 0.9, roughness: 0.22 });
+  const accent = new THREE.MeshStandardMaterial({
+    color: spec.reticleColor, emissive: spec.reticleColor, emissiveIntensity: 1.05, roughness: 0.28,
+  });
 
-  const barrel = new THREE.Mesh(
-    new THREE.CylinderGeometry(barrelR, barrelR, barrelLen, 8),
-    dark,
-  );
-  barrel.rotation.x = Math.PI / 2;
-  barrel.position.set(0, 0.02, pistol ? -0.14 : shotgun ? -0.26 : dmr ? -0.48 : smg ? -0.2 : -0.36);
-  g.add(barrel);
+  // Helper for grip + trigger guard
+  const addGrip = (z, y = -0.075, tilt = 0.22, w = 0.034) => {
+    const grip = boxMesh(w, 0.115, 0.046, poly);
+    grip.position.set(0, y, z);
+    grip.rotation.x = tilt;
+    const strap = boxMesh(w + 0.004, 0.09, 0.014, dark);
+    strap.position.set(0, y + 0.005, z + 0.02);
+    strap.rotation.x = tilt;
+    g.add(grip, strap);
+    addTriggerGuard(g, y + 0.055, z - 0.015, dark, steel);
+  };
 
-  const mag = boxMesh(shotgun ? 0.07 : 0.045, pistol ? 0.11 : shotgun ? 0.06 : 0.15, shotgun ? 0.16 : 0.075, dark);
-  mag.position.set(0, pistol ? -0.09 : shotgun ? -0.02 : -0.11, pistol ? 0.04 : shotgun ? 0.02 : 0.02);
-  mag.name = 'mag';
-  g.add(mag);
-
-  const grip = boxMesh(0.038, 0.12, 0.05, poly);
-  grip.position.set(0, -0.08, pistol ? 0.06 : 0.1);
-  grip.rotation.x = 0.18;
-  g.add(grip);
-
-  if (rifle || shotgun || dmr) {
-    const stock = boxMesh(0.045, 0.065, shotgun ? 0.12 : dmr ? 0.22 : 0.18, body);
-    stock.position.set(0, 0.0, shotgun ? 0.2 : dmr ? 0.34 : 0.28);
-    g.add(stock);
-    const guard = boxMesh(0.068, 0.05, shotgun ? 0.12 : 0.16, dark);
-    guard.position.set(0, -0.02, shotgun ? -0.1 : -0.16);
-    g.add(guard);
-    if (rifle || dmr) {
-      const rail = boxMesh(0.02, 0.012, dmr ? 0.32 : 0.24, dark);
-      rail.position.set(0, 0.055, dmr ? -0.14 : -0.08);
-      g.add(rail);
+  if (id === 'vpr9') {
+    // VPR-9: Compact tactical PDW/SMG — upper/lower receiver, perforated shroud, holo optic, angled stick mag, folded wire stock, vertical grip
+    const upper = boxMesh(0.052, 0.046, 0.26, gunmetal); upper.position.set(0, 0.022, -0.02);
+    const lower = boxMesh(0.044, 0.034, 0.21, poly); lower.position.set(0, -0.016, 0.0);
+    const shroud = boxMesh(0.046, 0.044, 0.13, dark); shroud.position.set(0, 0.018, -0.2);
+    const barrel = cyl(0.011, 0.011, 0.18, steel, 12); barrel.position.set(0, 0.022, -0.22);
+    const comp = boxMesh(0.024, 0.026, 0.036, dark); comp.position.set(0, 0.022, -0.305);
+    const bolt = boxMesh(0.014, 0.014, 0.058, steel); bolt.position.set(0.028, 0.026, -0.04); bolt.name = 'bolt';
+    const charge = boxMesh(0.022, 0.008, 0.01, steel); charge.position.set(-0.032, 0.03, -0.14);
+    const mag = boxMesh(0.026, 0.175, 0.038, dark); mag.position.set(0, -0.115, -0.055); mag.rotation.x = -0.14; mag.name = 'mag';
+    const fore = cyl(0.012, 0.014, 0.088, poly, 10); fore.rotation.x = 0; fore.position.set(0, -0.046, -0.185);
+    // Folded side wire stock
+    const stockBar1 = boxMesh(0.008, 0.008, 0.15, steel); stockBar1.position.set(0.029, 0.02, 0.06);
+    const stockBar2 = boxMesh(0.008, 0.008, 0.15, steel); stockBar2.position.set(0.029, -0.012, 0.06);
+    const butt = boxMesh(0.014, 0.055, 0.022, poly); butt.position.set(0.024, 0.004, 0.135);
+    const strip = boxMesh(0.004, 0.006, 0.16, accent); strip.position.set(0.028, 0.01, -0.03);
+    g.add(upper, lower, shroud, barrel, comp, bolt, charge, mag, fore, stockBar1, stockBar2, butt, strip);
+    addPicatinny(g, 0.048, -0.14, 0.09, dark, steel);
+    addHoloOptic(g, 0.052, -0.03, dark, spec.reticleColor);
+    addGrip(0.08, -0.075, 0.24);
+  } else if (id === 'rh47') {
+    // RH-47: Angled tactical AK assault rifle — ribbed dust cover, gas tube, wood handguard, iconic curved banana mag, slant brake, steel bolt
+    const rec = boxMesh(0.054, 0.062, 0.28, gunmetal); rec.position.set(0, 0.004, 0.02);
+    const cover = boxMesh(0.048, 0.022, 0.25, dark); cover.position.set(0, 0.042, 0.03);
+    const handLow = boxMesh(0.05, 0.038, 0.19, wood); handLow.position.set(0, 0.002, -0.21);
+    const handTop = boxMesh(0.042, 0.024, 0.16, wood); handTop.position.set(0, 0.032, -0.2);
+    const gasTube = cyl(0.01, 0.01, 0.22, dark, 10); gasTube.position.set(0, 0.042, -0.24);
+    const gasBlock = boxMesh(0.022, 0.038, 0.026, dark); gasBlock.position.set(0, 0.03, -0.35);
+    const barrel = cyl(0.012, 0.013, 0.34, dark, 12); barrel.position.set(0, 0.016, -0.36);
+    const brake = cyl(0.016, 0.014, 0.045, steel, 10); brake.position.set(0, 0.016, -0.545);
+    const fSightBase = boxMesh(0.016, 0.045, 0.02, dark); fSightBase.position.set(0, 0.042, -0.49);
+    const bolt = boxMesh(0.014, 0.018, 0.095, steel); bolt.position.set(0.03, 0.024, -0.02); bolt.name = 'bolt';
+    const boltHandle = boxMesh(0.024, 0.009, 0.012, steel); boltHandle.position.set(0.042, 0.024, -0.05); bolt.add(boltHandle);
+    // Curved banana magazine (3 angled segments)
+    const mag = new THREE.Group(); mag.name = 'mag'; mag.position.set(0, -0.04, -0.05);
+    const m1 = boxMesh(0.032, 0.08, 0.058, dark); m1.position.set(0, -0.035, 0); m1.rotation.x = -0.1;
+    const m2 = boxMesh(0.031, 0.08, 0.056, dark); m2.position.set(0, -0.105, -0.015); m2.rotation.x = -0.28;
+    const m3 = boxMesh(0.03, 0.065, 0.054, gunmetal); m3.position.set(0, -0.165, -0.042); m3.rotation.x = -0.46;
+    mag.add(m1, m2, m3);
+    // Wood stock
+    const stock = boxMesh(0.04, 0.068, 0.22, wood); stock.position.set(0, -0.014, 0.25); stock.rotation.x = -0.08;
+    const buttPad = boxMesh(0.042, 0.078, 0.018, poly); buttPad.position.set(0, -0.022, 0.36);
+    g.add(rec, cover, handLow, handTop, gasTube, gasBlock, barrel, brake, fSightBase, bolt, mag, stock, buttPad);
+    addTritiumSights(g, 0.058, 0.08, -0.49, dark, spec.reticleColor);
+    addGrip(0.11, -0.075, 0.25);
+  } else if (id === 'kestrel') {
+    // KESTREL: Heavy tactical .45 sidearm — beveled reciprocating slide with serrations, under-rail light, 3-dot tritium sights
+    const frame = boxMesh(0.036, 0.032, 0.19, poly); frame.position.set(0, 0.004, -0.015);
+    const slide = new THREE.Group(); slide.name = 'bolt'; slide.position.set(0, 0.034, -0.02);
+    const slBody = boxMesh(0.038, 0.034, 0.205, gunmetal);
+    const slTop = boxMesh(0.03, 0.008, 0.202, steel); slTop.position.set(0, 0.018, 0);
+    for (let i = 0; i < 4; i++) {
+      const ser = boxMesh(0.04, 0.024, 0.004, dark); ser.position.set(0, 0, 0.055 + i * 0.01);
+      slide.add(ser);
     }
-    if (dmr) {
-      const scope = boxMesh(0.028, 0.034, 0.18, dark);
-      scope.position.set(0, 0.09, -0.08);
-      g.add(scope);
-      const brake = boxMesh(0.034, 0.034, 0.06, dark);
-      brake.position.set(0, 0.02, -0.74);
-      g.add(brake);
+    slide.add(slBody, slTop);
+    const barrel = cyl(0.009, 0.009, 0.09, steel, 12); barrel.position.set(0, 0.032, -0.095);
+    const tacLight = cyl(0.012, 0.012, 0.068, dark, 10); tacLight.position.set(0, -0.018, -0.078);
+    const lightLens = new THREE.Mesh(new THREE.CircleGeometry(0.01, 10), new THREE.MeshBasicMaterial({ color: 0xffe8c0 }));
+    lightLens.rotation.y = Math.PI; lightLens.position.set(0, -0.018, -0.113);
+    const mag = boxMesh(0.026, 0.115, 0.038, dark); mag.position.set(0, -0.072, 0.048); mag.rotation.x = 0.22; mag.name = 'mag';
+    g.add(frame, slide, barrel, tacLight, lightLens, mag);
+    addTritiumSights(g, 0.056, 0.068, -0.105, dark, spec.reticleColor);
+    addGrip(0.048, -0.066, 0.24, 0.034);
+  } else if (id === 'haul12') {
+    // HAUL-12: Pump-action 12G shotgun — heavy steel receiver, barrel + underbarrel tube, perforated heat shield, ribbed pump forend, walnut stock
+    const rec = boxMesh(0.056, 0.072, 0.24, gunmetal); rec.position.set(0, 0.006, 0.03);
+    const barrel = cyl(0.016, 0.016, 0.44, dark, 14); barrel.position.set(0, 0.026, -0.29);
+    const tube = cyl(0.014, 0.014, 0.39, steel, 12); tube.position.set(0, -0.004, -0.26);
+    const clamp = boxMesh(0.034, 0.046, 0.018, dark); clamp.position.set(0, 0.012, -0.42);
+    // Perforated heat shield on top of barrel
+    const shield = cyl(0.019, 0.019, 0.3, dark, 12); shield.position.set(0, 0.032, -0.24);
+    const bolt = boxMesh(0.01, 0.024, 0.075, steel); bolt.position.set(0.03, 0.018, 0.0); bolt.name = 'bolt';
+    // Ribbed pump forend (cycles on shot!)
+    const pump = new THREE.Group(); pump.name = 'pump'; pump.position.set(0, -0.006, -0.23);
+    const pCore = cyl(0.026, 0.026, 0.16, wood, 12);
+    pump.add(pCore);
+    for (let i = -3; i <= 3; i++) {
+      const rib = cyl(0.0285, 0.0285, 0.01, dark, 12); rib.position.z = i * 0.021;
+      pump.add(rib);
     }
-    if (shotgun) {
-      const pump = boxMesh(0.06, 0.045, 0.14, poly);
-      pump.position.set(0, -0.015, -0.16);
-      pump.name = 'pump';
-      g.add(pump);
+    const mag = boxMesh(0.03, 0.04, 0.12, dark); mag.position.set(0, -0.024, -0.08); mag.name = 'mag';
+    const stock = boxMesh(0.044, 0.078, 0.24, wood); stock.position.set(0, -0.02, 0.25); stock.rotation.x = -0.14;
+    const pad = boxMesh(0.046, 0.084, 0.022, poly); pad.position.set(0, -0.034, 0.37);
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.004, 8, 8), accent); bead.position.set(0, 0.048, -0.49);
+    g.add(rec, barrel, tube, clamp, shield, bolt, pump, mag, stock, pad, bead);
+    addGrip(0.12, -0.068, 0.32, 0.036);
+  } else if (id === 'nord6') {
+    // NORD-6: Precision 7.62 NATO DMR — long fluted barrel, multi-baffle brake, free-float vented handguard, magnified scope, folded bipod, cheek riser stock
+    const rec = boxMesh(0.056, 0.066, 0.3, gunmetal); rec.position.set(0, 0.01, 0.01);
+    const guard = boxMesh(0.05, 0.054, 0.28, dark); guard.position.set(0, 0.014, -0.27);
+    // Vent slots on handguard
+    for (let i = 0; i < 5; i++) {
+      const vent = boxMesh(0.054, 0.01, 0.028, steel); vent.position.set(0, 0.018, -0.16 - i * 0.05);
+      g.add(vent);
     }
-    if (rifle) {
-      const fore = boxMesh(0.02, 0.055, 0.028, poly);
-      fore.position.set(0, -0.055, -0.2);
-      fore.rotation.x = -0.45;
-      g.add(fore);
+    const barrel = cyl(0.013, 0.015, 0.42, steel, 14); barrel.position.set(0, 0.022, -0.54);
+    const brake = boxMesh(0.028, 0.026, 0.065, dark); brake.position.set(0, 0.022, -0.76);
+    const bolt = boxMesh(0.012, 0.018, 0.08, steel); bolt.position.set(0.031, 0.024, -0.02); bolt.name = 'bolt';
+    const mag = boxMesh(0.034, 0.115, 0.072, dark); mag.position.set(0, -0.078, -0.04); mag.name = 'mag';
+    // Folded bipod legs under forend
+    const biBase = boxMesh(0.036, 0.018, 0.028, dark); biBase.position.set(0, -0.022, -0.36);
+    const biL = cyl(0.006, 0.006, 0.18, steel, 8); biL.position.set(-0.026, -0.028, -0.27);
+    const biR = cyl(0.006, 0.006, 0.18, steel, 8); biR.position.set(0.026, -0.028, -0.27);
+    // Precision stock with cheek riser
+    const stock = boxMesh(0.044, 0.074, 0.25, poly); stock.position.set(0, -0.008, 0.27);
+    const riser = boxMesh(0.048, 0.022, 0.12, dark); riser.position.set(0, 0.036, 0.26);
+    g.add(rec, guard, barrel, brake, bolt, mag, biBase, biL, biR, stock, riser);
+    addPicatinny(g, 0.046, -0.38, 0.14, dark, steel);
+    addScopeOptic(g, 0.052, -0.06, dark, steel, spec.reticleColor);
+    addGrip(0.11, -0.075, 0.22);
+  } else if (id === 'splice3') {
+    // SPLICE-3: Sleek 5.56 burst tactical carbine — angled shroud, low-profile reflex optic, burst status bar, angled foregrip, dual-port brake
+    const upper = boxMesh(0.056, 0.052, 0.34, gunmetal); upper.position.set(0, 0.018, -0.03);
+    const lower = boxMesh(0.048, 0.038, 0.26, poly); lower.position.set(0, -0.018, 0.02);
+    const shroud = boxMesh(0.05, 0.048, 0.22, dark); shroud.position.set(0, 0.014, -0.28);
+    const barrel = cyl(0.011, 0.012, 0.2, steel, 12); barrel.position.set(0, 0.02, -0.4);
+    const brake = boxMesh(0.026, 0.022, 0.044, dark); brake.position.set(0, 0.02, -0.51);
+    const bolt = boxMesh(0.012, 0.016, 0.068, steel); bolt.position.set(0.03, 0.024, -0.05); bolt.name = 'bolt';
+    const mag = boxMesh(0.03, 0.145, 0.058, dark); mag.position.set(0, -0.095, -0.05); mag.rotation.x = -0.08; mag.name = 'mag';
+    const afg = boxMesh(0.028, 0.036, 0.095, poly); afg.position.set(0, -0.028, -0.25); afg.rotation.x = -0.35;
+    const stock = boxMesh(0.042, 0.062, 0.2, poly); stock.position.set(0, 0.004, 0.23);
+    const bar = boxMesh(0.005, 0.008, 0.12, accent); bar.position.set(0.031, 0.024, 0.04);
+    g.add(upper, lower, shroud, barrel, brake, bolt, mag, afg, stock, bar);
+    addPicatinny(g, 0.048, -0.35, 0.12, dark, steel);
+    addHoloOptic(g, 0.052, -0.04, dark, spec.reticleColor);
+    addGrip(0.095, -0.075, 0.24);
+  } else if (id === 'braka60') {
+    // BRAKA-60: Heavy 7.62 LMG — squared feed-tray receiver, top carry handle, perforated barrel shroud, ammo canister + brass belt feed, bipod
+    const rec = boxMesh(0.078, 0.086, 0.36, gunmetal); rec.position.set(0, 0.008, 0.0);
+    const tray = boxMesh(0.084, 0.022, 0.18, dark); tray.position.set(0, 0.058, -0.02);
+    // Top carry handle
+    const chPost1 = boxMesh(0.012, 0.048, 0.016, steel); chPost1.position.set(0, 0.086, -0.14);
+    const chPost2 = boxMesh(0.012, 0.048, 0.016, steel); chPost2.position.set(0, 0.086, -0.26);
+    const chGrip = cyl(0.012, 0.012, 0.13, poly, 10); chGrip.position.set(0, 0.108, -0.2);
+    // Perforated heavy barrel shroud + barrel + flash hider
+    const shroud = cyl(0.03, 0.032, 0.3, dark, 14); shroud.position.set(0, 0.018, -0.32);
+    const barrel = cyl(0.015, 0.016, 0.44, steel, 12); barrel.position.set(0, 0.018, -0.4);
+    const hider = cyl(0.02, 0.017, 0.055, dark, 10); hider.position.set(0, 0.018, -0.63);
+    const bolt = boxMesh(0.018, 0.022, 0.095, steel); bolt.position.set(0.044, 0.016, -0.02); bolt.name = 'bolt';
+    // Ammo box canister + visible brass belt feed links
+    const mag = new THREE.Group(); mag.name = 'mag'; mag.position.set(0, -0.085, -0.05);
+    const box = boxMesh(0.11, 0.115, 0.095, new THREE.MeshStandardMaterial({ color: 0x353b28, metalness: 0.35, roughness: 0.58 }));
+    mag.add(box);
+    for (let i = 0; i < 6; i++) {
+      const round = cyl(0.0055, 0.0055, 0.042, brass, 8);
+      round.position.set(-0.046 - i * 0.002, 0.068 + i * 0.012, -0.01);
+      round.rotation.z = 0.25;
+      mag.add(round);
     }
-  } else if (smg) {
-    const stub = boxMesh(0.04, 0.045, 0.07, body);
-    stub.position.set(0, 0.0, 0.14);
-    g.add(stub);
-    const fore = boxMesh(0.018, 0.07, 0.02, poly);
-    fore.position.set(0, -0.07, -0.1);
-    g.add(fore);
+    const biL = cyl(0.008, 0.008, 0.22, steel, 8); biL.position.set(-0.04, -0.026, -0.32);
+    const biR = cyl(0.008, 0.008, 0.22, steel, 8); biR.position.set(0.04, -0.026, -0.32);
+    const stock = boxMesh(0.054, 0.082, 0.22, poly); stock.position.set(0, -0.006, 0.28);
+    g.add(rec, tray, chPost1, chPost2, chGrip, shroud, barrel, hider, bolt, mag, biL, biR, stock);
+    addTritiumSights(g, 0.078, 0.1, -0.56, dark, spec.reticleColor);
+    addGrip(0.13, -0.078, 0.24, 0.038);
   } else {
-    const slide = boxMesh(0.052, 0.035, 0.18, dark);
-    slide.position.set(0, 0.04, -0.02);
-    g.add(slide);
+    // HUSH-22: Suppressed covert pistol — low-profile dark slide, long cylindrical baffled suppressor, raised tritium sights
+    const frame = boxMesh(0.032, 0.028, 0.175, poly); frame.position.set(0, 0.004, -0.01);
+    const slide = boxMesh(0.034, 0.028, 0.185, gunmetal); slide.position.set(0, 0.03, -0.015); slide.name = 'bolt';
+    // Cylindrical baffled suppressor with machined cooling rings
+    const supp = cyl(0.016, 0.016, 0.22, dark, 16); supp.position.set(0, 0.03, -0.22);
+    for (let i = 0; i < 4; i++) {
+      const ring = cyl(0.0172, 0.0172, 0.008, steel, 16); ring.position.set(0, 0.03, -0.14 - i * 0.045);
+      g.add(ring);
+    }
+    const bore = new THREE.Mesh(new THREE.CircleGeometry(0.008, 12), new THREE.MeshBasicMaterial({ color: 0x050608 }));
+    bore.rotation.y = Math.PI; bore.position.set(0, 0.03, -0.331);
+    const mag = boxMesh(0.022, 0.11, 0.032, dark); mag.position.set(0, -0.07, 0.045); mag.rotation.x = 0.22; mag.name = 'mag';
+    g.add(frame, slide, supp, bore, mag);
+    addTritiumSights(g, 0.056, 0.06, -0.095, dark, spec.reticleColor);
+    addGrip(0.045, -0.064, 0.24, 0.03);
   }
 
-  const sight = boxMesh(0.01, 0.036, 0.01, edge);
-  sight.position.set(0, 0.072, pistol ? -0.04 : smg ? -0.06 : -0.08);
-  sight.name = 'sight';
-  g.add(sight);
-  const stripe = boxMesh(0.008, 0.008, recLen * 0.72, edge);
-  stripe.position.set(recW * 0.55, 0.02, 0);
-  g.add(stripe);
-
-  const muzzle = boxMesh(shotgun ? 0.028 : 0.02, shotgun ? 0.028 : 0.02, 0.03, dark);
-  muzzle.position.set(0, 0.02, pistol ? -0.2 : shotgun ? -0.38 : dmr ? -0.74 : smg ? -0.28 : -0.52);
+  // Exact muzzle tip anchor
+  const muzzle = new THREE.Object3D();
+  muzzle.position.set(0, 0.022, spec.muzzleZ);
   muzzle.name = 'muzzle';
   g.add(muzzle);
 
+  // Wardrobe charm on the right side
   const charm = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.018, 0),
-    new THREE.MeshStandardMaterial({ color: skin.charm, emissive: skin.charm, emissiveIntensity: 0.55 }),
+    new THREE.OctahedronGeometry(0.015, 0),
+    new THREE.MeshStandardMaterial({ color: skin?.charm || 0x3ee0ff, emissive: skin?.charm || 0x3ee0ff, emissiveIntensity: 0.55 }),
   );
-  charm.position.set(0.05, -0.04, 0.08);
+  charm.position.set(0.046, -0.036, 0.08);
   charm.name = 'charm';
   g.add(charm);
+
+  g.userData.spec = spec;
   return presentHeld(g);
+}
+
+/**
+ * Compact, recognizable world-space 3D weapon held by enemies ('smg' | 'rifle' | 'lmg' | 'pistol').
+ * Includes a named 'muzzle' Object3D at the barrel tip so enemy flashes/bullets fire from the barrel.
+ */
+export function makeWorldGun(kind = 'rifle') {
+  const g = new THREE.Group();
+  const body = new THREE.MeshStandardMaterial({ color: 0x1d2228, metalness: 0.65, roughness: 0.36 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x0e1014, metalness: 0.55, roughness: 0.4 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x6c747e, metalness: 0.85, roughness: 0.25 });
+  const isLmg = kind === 'lmg';
+  const isSmg = kind === 'smg';
+
+  const recLen = isLmg ? 0.34 : isSmg ? 0.2 : 0.28;
+  const barLen = isLmg ? 0.34 : isSmg ? 0.14 : 0.26;
+  const rec = boxMesh(isLmg ? 0.068 : 0.044, isLmg ? 0.075 : 0.056, recLen, body);
+  const barrel = cyl(isLmg ? 0.016 : 0.011, isLmg ? 0.016 : 0.011, barLen, steel, 8);
+  barrel.position.set(0, 0.012, -(recLen * 0.5 + barLen * 0.45));
+  const grip = boxMesh(0.03, 0.095, 0.038, dark);
+  grip.position.set(0, -0.06, recLen * 0.32); grip.rotation.x = 0.22;
+  const mag = boxMesh(isLmg ? 0.095 : 0.028, isLmg ? 0.09 : 0.13, isLmg ? 0.08 : 0.048, dark);
+  mag.position.set(0, isLmg ? -0.07 : -0.085, -0.02);
+  if (!isLmg) mag.rotation.x = -0.18;
+  g.add(rec, barrel, grip, mag);
+
+  if (!isSmg) {
+    const stock = boxMesh(0.036, 0.058, 0.18, dark);
+    stock.position.set(0, -0.008, recLen * 0.5 + 0.08);
+    g.add(stock);
+  }
+  if (isLmg) {
+    const shroud = cyl(0.026, 0.026, 0.24, dark, 10);
+    shroud.position.set(0, 0.012, -(recLen * 0.5 + 0.12));
+    const handle = boxMesh(0.014, 0.04, 0.1, steel);
+    handle.position.set(0, 0.06, -0.16);
+    g.add(shroud, handle);
+  }
+
+  const muzzle = new THREE.Object3D();
+  muzzle.position.set(0, 0.012, -(recLen * 0.5 + barLen));
+  muzzle.name = 'muzzle';
+  g.add(muzzle);
+  return g;
 }
 
 export function applyViewSkin(root, skin) {
