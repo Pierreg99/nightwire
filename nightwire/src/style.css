@@ -413,3 +413,49 @@ body:not(.in-game) #touch { display: none !important; }
   .mc-blurb { font-size: 11px; }
   .mode-card { min-height: 0; }
 }
+
+/* v2.4.1 full-color flat-vector weapon icons on dark tactical plates */
+.weapon-plate .w-top { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.weapon-plate .w-meta { text-align: right; }
+.w-stencil {
+  width: 58px; height: 58px; padding: 4px; border-radius: 7px;
+  background: linear-gradient(180deg, rgba(16, 24, 34, 0.94), rgba(10, 15, 22, 0.96));
+  border: 1.5px solid rgba(62, 224, 255, 0.5);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.55), inset 0 0 12px rgba(62, 224, 255, 0.08);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.w-stencil svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6)); }
+.w-strip { display: flex; justify-content: flex-end; gap: 4px; margin-top: 6px; }
+.w-strip .ws {
+  width: 26px; height: 26px; padding: 2px; border-radius: 4px;
+  background: rgba(12, 18, 24, 0.78);
+  border: 1px solid rgba(180, 210, 230, 0.18);
+  opacity: 0.62;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+.w-strip .ws.on {
+  opacity: 1;
+  background: linear-gradient(180deg, rgba(22, 34, 48, 0.95), rgba(12, 18, 26, 0.98));
+  border-color: var(--cyan);
+  box-shadow: 0 0 8px rgba(62, 224, 255, 0.35);
+}
+.w-strip .ws svg { width: 100%; height: 100%; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5)); }
+#w-frag { display: inline-flex; align-items: center; gap: 5px; justify-content: flex-end; }
+.frag-ico { width: 16px; height: 16px; display: inline-flex; vertical-align: middle; }
+.frag-ico svg { width: 100%; height: 100%; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
+
+.arm-head { display: flex; align-items: center; gap: 12px; }
+.arm-ico {
+  width: 58px; height: 58px; padding: 4px; border-radius: 7px; flex-shrink: 0;
+  background: linear-gradient(180deg, #15202c, #0c1218);
+  border: 1.5px solid rgba(62, 224, 255, 0.34);
+  box-shadow: inset 0 0 10px rgba(62, 224, 255, 0.06), 0 2px 8px rgba(0, 0, 0, 0.45);
+  display: flex; align-items: center; justify-content: center;
+}
+.arm-row.locked .arm-ico { opacity: 0.58; border-color: rgba(180, 200, 220, 0.16); }
+.arm-ico svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6)); }
+@media (max-height: 520px) {
+  .w-stencil { width: 44px; height: 44px; padding: 3px; }
+  .w-strip { display: none; }
+}

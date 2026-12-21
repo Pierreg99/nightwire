@@ -171,7 +171,7 @@ export const WEAPONS = [
   },
 ];
 
-export const KNIFE = { id: 'knife', name: 'WIRE KNIFE', damage: 55, range: 1.85, time: 0.42 };
+export const KNIFE = { id: 'knife', name: 'WIRE AXE', damage: 55, range: 1.85, time: 0.42 };
 
 /** KNOT frag: thrown with Q / D-pad up / touch FRG. Damage falls off linearly to the radius. */
 export const FRAG = { id: 'frag', name: 'KNOT FRAG', damage: 190, radius: 6.5, fuse: 1.6, speed: 16, selfScale: 0.45 };

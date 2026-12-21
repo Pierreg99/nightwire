@@ -14,6 +14,7 @@ import { handlingFor, sprintReady, sprintSpreadScale, adsMoveScale, movementSpre
 import { Stance } from '../player/Stance.js';
 import { CALIBERS, caliberFor, isTracerRound, bulletDrop, shouldRicochet, ricochetDir } from '../weapons/ballistics.mjs';
 import { WEAPON_SPECS, weaponSpecFor } from '../weapons/weaponSpecs.mjs';
+import { WEAPON_ICONS, WEAPON_ICON_IDS, weaponIconSvg } from '../weapons/weaponIcons.mjs';
 import { ENEMY_VISUALS, visualProfileFor } from '../characters/archetypes.mjs';
 import { flinchFor, suppressStep, aimFactor, fireDelayScale, spreadScale, moveScale } from '../characters/reactions.mjs';
 
@@ -400,4 +401,15 @@ ok('v2.3 weapons, enemy archetypes & bullet ballistics', () => {
   assert.equal(ENEMY_VISUALS.civil.weapon, null);
 });
 
-console.log('modes + armory + weapons + contracts + anim + combo + handling + reactions + realism + v2.3 visuals self-test ok (' + n + ' groups)');
+ok('v2.4.1 multi-tone full-color weapon SVG icons', () => {
+  assert.equal(WEAPON_ICON_IDS.length, 10, '8 guns + axe + frag = 10 weapon icons');
+  for (const id of [...WEAPONS.map((w) => w.id), 'axe', 'frag']) {
+    const svg = weaponIconSvg(id);
+    assert.ok(svg.startsWith('<svg') && svg.endsWith('</svg>'), id + ' valid svg');
+    assert.ok(!svg.includes('currentColor'), id + ' must be explicit multi-tone color, not monochrome currentColor');
+    const fills = new Set([...svg.matchAll(/fill="(#[0-9A-Fa-f]{3,6})"/g)].map((m) => m[1].toUpperCase()));
+    assert.ok(fills.size >= 4, id + ' should have >=4 distinct flat vector colors, got ' + fills.size);
+  }
+});
+
+console.log('modes + armory + weapons + contracts + anim + combo + handling + reactions + realism + v2.3 + v2.4.1 color icons self-test ok (' + n + ' groups)');

@@ -109,20 +109,37 @@ export function makeViewmodel(skin, weaponDef) {
   gun.position.set(0.15, -0.14, -0.46);
   root.add(gun);
 
+  // Tactical Hatchet / WIRE AXE matching the silhouette reference (pommel seam, handle, bearded blade, rear poll)
   const knife = new THREE.Group();
   knife.name = 'knife';
-  const blade = new THREE.Mesh(
-    new THREE.BoxGeometry(0.008, 0.024, 0.24),
-    new THREE.MeshStandardMaterial({ color: 0xc8d2dc, metalness: 0.92, roughness: 0.14 }),
-  );
-  const spine = boxMesh(0.012, 0.008, 0.2, new THREE.MeshStandardMaterial({ color: 0x1a1e22, metalness: 0.7, roughness: 0.35 }));
-  spine.position.set(0, 0.01, 0.02);
-  const guard = boxMesh(0.018, 0.044, 0.012, new THREE.MeshStandardMaterial({ color: 0x202428, metalness: 0.8, roughness: 0.3 }));
-  guard.position.set(0, 0, 0.11);
-  const handle = boxMesh(0.024, 0.03, 0.095, new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.75 }));
-  handle.position.z = 0.16;
-  knife.add(blade, spine, guard, handle);
-  knife.position.set(0.16, -0.18, -0.4);
+  const axeMat = new THREE.MeshStandardMaterial({ color: 0x2c3842, metalness: 0.68, roughness: 0.32 });
+  const axeEdge = new THREE.MeshStandardMaterial({ color: 0xd8e4ec, metalness: 0.94, roughness: 0.14 });
+  const axeGrip = new THREE.MeshStandardMaterial({ color: 0x9e5830, metalness: 0.06, roughness: 0.68 });
+  const handle = boxMesh(0.024, 0.24, 0.032, axeGrip);
+  handle.position.set(0, 0, 0);
+  const pommel = boxMesh(0.03, 0.036, 0.042, axeMat);
+  pommel.position.set(0, -0.145, 0);
+  const collar = boxMesh(0.034, 0.068, 0.056, axeMat);
+  collar.position.set(0, 0.148, 0);
+  const poll = boxMesh(0.026, 0.044, 0.022, axeMat);
+  poll.position.set(0, 0.154, 0.042);
+  const bShape = new THREE.Shape();
+  bShape.moveTo(0, 0.032);
+  bShape.quadraticCurveTo(0.072, 0.048, 0.115, 0.062);
+  bShape.quadraticCurveTo(0.128, -0.015, 0.088, -0.085);
+  bShape.quadraticCurveTo(0.048, -0.055, 0, -0.028);
+  bShape.closePath();
+  const bladeGeo = new THREE.ExtrudeGeometry(bShape, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2 });
+  bladeGeo.center();
+  const blade = new THREE.Mesh(bladeGeo, axeMat);
+  blade.rotation.y = Math.PI / 2;
+  blade.position.set(0, 0.138, -0.068);
+  const edge = boxMesh(0.005, 0.132, 0.01, axeEdge);
+  edge.position.set(0, 0.132, -0.124);
+  edge.rotation.x = 0.18;
+  knife.add(handle, pommel, collar, poll, blade, edge);
+  knife.position.set(0.16, -0.16, -0.38);
+  knife.rotation.set(-0.35, 0.12, 0.08);
   knife.visible = false;
   root.add(knife);
 
@@ -134,14 +151,19 @@ export function makeGun(def, skin) {
   const id = def?.id || 'rh47';
   const spec = weaponSpecFor(def);
 
-  // PBR material palette: parkerized receiver, matte black barrel, brushed steel bolt, textured polymer, walnut wood, brass
-  const baseCol = new THREE.Color(def?.color || skin?.weapon || '#2a3238');
-  const gunmetal = new THREE.MeshStandardMaterial({ color: baseCol, metalness: 0.68, roughness: 0.34 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x111418, metalness: 0.58, roughness: 0.38 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0x7c8690, metalness: 0.88, roughness: 0.22 });
-  const poly = new THREE.MeshStandardMaterial({ color: 0x181b1f, metalness: 0.08, roughness: 0.76 });
-  const wood = new THREE.MeshStandardMaterial({ color: 0x5c3720, metalness: 0.04, roughness: 0.62 });
-  const brass = new THREE.MeshStandardMaterial({ color: 0xd4a644, metalness: 0.9, roughness: 0.22 });
+  // Multi-tone tactical PBR material palette matching the full-color SVG weapon icons
+  const baseCol = new THREE.Color(def?.color || skin?.weapon || '#2b343d');
+  const gunmetal = new THREE.MeshStandardMaterial({ color: baseCol, metalness: 0.64, roughness: 0.32 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x161b22, metalness: 0.54, roughness: 0.4 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x9fb0be, metalness: 0.88, roughness: 0.2 });
+  const stainless = new THREE.MeshStandardMaterial({ color: 0xc2cdd6, metalness: 0.9, roughness: 0.18 });
+  const poly = new THREE.MeshStandardMaterial({ color: 0x1f262e, metalness: 0.1, roughness: 0.74 });
+  const wood = new THREE.MeshStandardMaterial({ color: 0x96532a, metalness: 0.04, roughness: 0.58 });
+  const bakelite = new THREE.MeshStandardMaterial({ color: 0xc85a28, metalness: 0.08, roughness: 0.5 });
+  const olive = new THREE.MeshStandardMaterial({ color: 0x4f5f42, metalness: 0.22, roughness: 0.6 });
+  const tan = new THREE.MeshStandardMaterial({ color: 0xb89364, metalness: 0.12, roughness: 0.66 });
+  const navy = new THREE.MeshStandardMaterial({ color: 0x283a4e, metalness: 0.58, roughness: 0.34 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0xe8b84b, metalness: 0.92, roughness: 0.2 });
   const accent = new THREE.MeshStandardMaterial({
     color: spec.reticleColor, emissive: spec.reticleColor, emissiveIntensity: 1.05, roughness: 0.28,
   });
@@ -207,7 +229,7 @@ export function makeGun(def, skin) {
     // KESTREL: Heavy tactical .45 sidearm — beveled reciprocating slide with serrations, under-rail light, 3-dot tritium sights
     const frame = boxMesh(0.036, 0.032, 0.19, poly); frame.position.set(0, 0.004, -0.015);
     const slide = new THREE.Group(); slide.name = 'bolt'; slide.position.set(0, 0.034, -0.02);
-    const slBody = boxMesh(0.038, 0.034, 0.205, gunmetal);
+    const slBody = boxMesh(0.038, 0.034, 0.205, stainless);
     const slTop = boxMesh(0.03, 0.008, 0.202, steel); slTop.position.set(0, 0.018, 0);
     for (let i = 0; i < 4; i++) {
       const ser = boxMesh(0.04, 0.024, 0.004, dark); ser.position.set(0, 0, 0.055 + i * 0.01);
@@ -216,7 +238,7 @@ export function makeGun(def, skin) {
     slide.add(slBody, slTop);
     const barrel = cyl(0.009, 0.009, 0.09, steel, 12); barrel.position.set(0, 0.032, -0.095);
     const tacLight = cyl(0.012, 0.012, 0.068, dark, 10); tacLight.position.set(0, -0.018, -0.078);
-    const lightLens = new THREE.Mesh(new THREE.CircleGeometry(0.01, 10), new THREE.MeshBasicMaterial({ color: 0xffe8c0 }));
+    const lightLens = new THREE.Mesh(new THREE.CircleGeometry(0.01, 10), new THREE.MeshBasicMaterial({ color: 0xa6f6ff }));
     lightLens.rotation.y = Math.PI; lightLens.position.set(0, -0.018, -0.113);
     const mag = boxMesh(0.026, 0.115, 0.038, dark); mag.position.set(0, -0.072, 0.048); mag.rotation.x = 0.22; mag.name = 'mag';
     g.add(frame, slide, barrel, tacLight, lightLens, mag);
@@ -235,20 +257,22 @@ export function makeGun(def, skin) {
     const pump = new THREE.Group(); pump.name = 'pump'; pump.position.set(0, -0.006, -0.23);
     const pCore = cyl(0.026, 0.026, 0.16, wood, 12);
     pump.add(pCore);
-    for (let i = -3; i <= 3; i++) {
-      const rib = cyl(0.0285, 0.0285, 0.01, dark, 12); rib.position.z = i * 0.021;
+    // 8-rib segmented pump forend echoing the silhouette reference
+    for (let i = 0; i < 8; i++) {
+      const rib = cyl(0.029, 0.029, 0.012, i % 2 === 0 ? wood : dark, 12); rib.position.z = -0.07 + i * 0.02;
       pump.add(rib);
     }
     const mag = boxMesh(0.03, 0.04, 0.12, dark); mag.position.set(0, -0.024, -0.08); mag.name = 'mag';
     const stock = boxMesh(0.044, 0.078, 0.24, wood); stock.position.set(0, -0.02, 0.25); stock.rotation.x = -0.14;
-    const pad = boxMesh(0.046, 0.084, 0.022, poly); pad.position.set(0, -0.034, 0.37);
+    const pad = boxMesh(0.046, 0.084, 0.02, poly); pad.position.set(0, -0.036, 0.382);
+    const port = boxMesh(0.008, 0.022, 0.072, steel); port.position.set(0.03, 0.02, -0.01);
     const bead = new THREE.Mesh(new THREE.SphereGeometry(0.004, 8, 8), accent); bead.position.set(0, 0.048, -0.49);
-    g.add(rec, barrel, tube, clamp, shield, bolt, pump, mag, stock, pad, bead);
+    g.add(rec, barrel, tube, clamp, shield, bolt, pump, mag, stock, pad, port, bead);
     addGrip(0.12, -0.068, 0.32, 0.036);
   } else if (id === 'nord6') {
     // NORD-6: Precision 7.62 NATO DMR — long fluted barrel, multi-baffle brake, free-float vented handguard, magnified scope, folded bipod, cheek riser stock
-    const rec = boxMesh(0.056, 0.066, 0.3, gunmetal); rec.position.set(0, 0.01, 0.01);
-    const guard = boxMesh(0.05, 0.054, 0.28, dark); guard.position.set(0, 0.014, -0.27);
+    const rec = boxMesh(0.056, 0.066, 0.3, olive); rec.position.set(0, 0.01, 0.01);
+    const guard = boxMesh(0.05, 0.054, 0.28, olive); guard.position.set(0, 0.014, -0.27);
     // Vent slots on handguard
     for (let i = 0; i < 5; i++) {
       const vent = boxMesh(0.054, 0.01, 0.028, steel); vent.position.set(0, 0.018, -0.16 - i * 0.05);
@@ -257,29 +281,29 @@ export function makeGun(def, skin) {
     const barrel = cyl(0.013, 0.015, 0.42, steel, 14); barrel.position.set(0, 0.022, -0.54);
     const brake = boxMesh(0.028, 0.026, 0.065, dark); brake.position.set(0, 0.022, -0.76);
     const bolt = boxMesh(0.012, 0.018, 0.08, steel); bolt.position.set(0.031, 0.024, -0.02); bolt.name = 'bolt';
-    const mag = boxMesh(0.034, 0.115, 0.072, dark); mag.position.set(0, -0.078, -0.04); mag.name = 'mag';
+    const mag = boxMesh(0.034, 0.115, 0.072, tan); mag.position.set(0, -0.078, -0.04); mag.name = 'mag';
     // Folded bipod legs under forend
     const biBase = boxMesh(0.036, 0.018, 0.028, dark); biBase.position.set(0, -0.022, -0.36);
     const biL = cyl(0.006, 0.006, 0.18, steel, 8); biL.position.set(-0.026, -0.028, -0.27);
     const biR = cyl(0.006, 0.006, 0.18, steel, 8); biR.position.set(0.026, -0.028, -0.27);
     // Precision stock with cheek riser
-    const stock = boxMesh(0.044, 0.074, 0.25, poly); stock.position.set(0, -0.008, 0.27);
-    const riser = boxMesh(0.048, 0.022, 0.12, dark); riser.position.set(0, 0.036, 0.26);
+    const stock = boxMesh(0.044, 0.074, 0.25, olive); stock.position.set(0, -0.008, 0.27);
+    const riser = boxMesh(0.048, 0.022, 0.12, tan); riser.position.set(0, 0.036, 0.26);
     g.add(rec, guard, barrel, brake, bolt, mag, biBase, biL, biR, stock, riser);
     addPicatinny(g, 0.046, -0.38, 0.14, dark, steel);
     addScopeOptic(g, 0.052, -0.06, dark, steel, spec.reticleColor);
     addGrip(0.11, -0.075, 0.22);
   } else if (id === 'splice3') {
     // SPLICE-3: Sleek 5.56 burst tactical carbine — angled shroud, low-profile reflex optic, burst status bar, angled foregrip, dual-port brake
-    const upper = boxMesh(0.056, 0.052, 0.34, gunmetal); upper.position.set(0, 0.018, -0.03);
+    const upper = boxMesh(0.056, 0.052, 0.34, navy); upper.position.set(0, 0.018, -0.03);
     const lower = boxMesh(0.048, 0.038, 0.26, poly); lower.position.set(0, -0.018, 0.02);
     const shroud = boxMesh(0.05, 0.048, 0.22, dark); shroud.position.set(0, 0.014, -0.28);
     const barrel = cyl(0.011, 0.012, 0.2, steel, 12); barrel.position.set(0, 0.02, -0.4);
     const brake = boxMesh(0.026, 0.022, 0.044, dark); brake.position.set(0, 0.02, -0.51);
     const bolt = boxMesh(0.012, 0.016, 0.068, steel); bolt.position.set(0.03, 0.024, -0.05); bolt.name = 'bolt';
-    const mag = boxMesh(0.03, 0.145, 0.058, dark); mag.position.set(0, -0.095, -0.05); mag.rotation.x = -0.08; mag.name = 'mag';
-    const afg = boxMesh(0.028, 0.036, 0.095, poly); afg.position.set(0, -0.028, -0.25); afg.rotation.x = -0.35;
-    const stock = boxMesh(0.042, 0.062, 0.2, poly); stock.position.set(0, 0.004, 0.23);
+    const mag = boxMesh(0.03, 0.145, 0.058, tan); mag.position.set(0, -0.095, -0.05); mag.rotation.x = -0.08; mag.name = 'mag';
+    const afg = boxMesh(0.028, 0.036, 0.095, tan); afg.position.set(0, -0.028, -0.25); afg.rotation.x = -0.35;
+    const stock = boxMesh(0.042, 0.062, 0.2, tan); stock.position.set(0, 0.004, 0.23);
     const bar = boxMesh(0.005, 0.008, 0.12, accent); bar.position.set(0.031, 0.024, 0.04);
     g.add(upper, lower, shroud, barrel, brake, bolt, mag, afg, stock, bar);
     addPicatinny(g, 0.048, -0.35, 0.12, dark, steel);
@@ -300,7 +324,7 @@ export function makeGun(def, skin) {
     const bolt = boxMesh(0.018, 0.022, 0.095, steel); bolt.position.set(0.044, 0.016, -0.02); bolt.name = 'bolt';
     // Ammo box canister + visible brass belt feed links
     const mag = new THREE.Group(); mag.name = 'mag'; mag.position.set(0, -0.085, -0.05);
-    const box = boxMesh(0.11, 0.115, 0.095, new THREE.MeshStandardMaterial({ color: 0x353b28, metalness: 0.35, roughness: 0.58 }));
+    const box = boxMesh(0.11, 0.115, 0.095, olive);
     mag.add(box);
     for (let i = 0; i < 6; i++) {
       const round = cyl(0.0055, 0.0055, 0.042, brass, 8);
@@ -316,12 +340,12 @@ export function makeGun(def, skin) {
     addGrip(0.13, -0.078, 0.24, 0.038);
   } else {
     // HUSH-22: Suppressed covert pistol — low-profile dark slide, long cylindrical baffled suppressor, raised tritium sights
-    const frame = boxMesh(0.032, 0.028, 0.175, poly); frame.position.set(0, 0.004, -0.01);
+    const frame = boxMesh(0.032, 0.028, 0.175, tan); frame.position.set(0, 0.004, -0.01);
     const slide = boxMesh(0.034, 0.028, 0.185, gunmetal); slide.position.set(0, 0.03, -0.015); slide.name = 'bolt';
     // Cylindrical baffled suppressor with machined cooling rings
     const supp = cyl(0.016, 0.016, 0.22, dark, 16); supp.position.set(0, 0.03, -0.22);
     for (let i = 0; i < 4; i++) {
-      const ring = cyl(0.0172, 0.0172, 0.008, steel, 16); ring.position.set(0, 0.03, -0.14 - i * 0.045);
+      const ring = cyl(0.0172, 0.0172, 0.008, i === 0 ? accent : steel, 16); ring.position.set(0, 0.03, -0.14 - i * 0.045);
       g.add(ring);
     }
     const bore = new THREE.Mesh(new THREE.CircleGeometry(0.008, 12), new THREE.MeshBasicMaterial({ color: 0x050608 }));

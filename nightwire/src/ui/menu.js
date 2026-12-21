@@ -1,6 +1,7 @@
 import { MODES, modeById, formatTime } from '../modes/rules.mjs';
 import { saveProfile, levelFor, buyWeapon, buyUpgrade, buyFrag, upgradeCost, tierOf, UPGRADE_STATS, MAX_TIER, FRAG_COST, fragCapacity, applyUpgrades } from '../modes/progression.mjs';
-import { WEAPONS, fireLabel } from '../weapons/defs.js';
+import { WEAPONS, KNIFE, fireLabel } from '../weapons/defs.js';
+import { weaponIconSvg } from '../weapons/weaponIcons.mjs';
 
 const STAT_LABEL = { damage: 'DMG', mag: 'MAG', handling: 'HANDLING' };
 
@@ -120,7 +121,11 @@ export class MainMenu {
       const owned = p.owned.includes(base.id);
       const row = el('div', 'arm-row' + (owned ? '' : ' locked'));
       const head = el('div', 'arm-head');
-      head.append(el('b', null, (i + 1) + ' · ' + w.name), el('span', null, w.label + ' · ' + fireLabel(w) + (w.silent ? ' · SILENT' : '')));
+      const ico = el('div', 'arm-ico');
+      ico.innerHTML = weaponIconSvg(base.id);
+      const meta = el('div', 'arm-meta');
+      meta.append(el('b', null, (i + 1) + ' · ' + w.name), el('span', null, w.label + ' · ' + fireLabel(w) + (w.silent ? ' · SILENT' : '')));
+      head.append(ico, meta);
       const bars = el('div', 'arm-bars');
       const bar = (k, v, m, txt) => {
         const r = el('div', 'arm-bar');
@@ -157,7 +162,11 @@ export class MainMenu {
     });
     const frag = el('div', 'arm-row');
     const fh = el('div', 'arm-head');
-    fh.append(el('b', null, 'Q · KNOT FRAG'), el('span', null, 'THROWABLE · CARRY ' + fragCapacity(p)));
+    const fico = el('div', 'arm-ico');
+    fico.innerHTML = weaponIconSvg('frag');
+    const fmeta = el('div', 'arm-meta');
+    fmeta.append(el('b', null, 'Q · KNOT FRAG'), el('span', null, 'THROWABLE · CARRY ' + fragCapacity(p)));
+    fh.append(fico, fmeta);
     const fa = el('div', 'arm-act');
     const next = FRAG_COST[p.fragTier];
     const fb = el('button', 'btn-ghost up', next ? 'CARRY +1 · ' + next + ' CR' : 'CARRY · MAX');
@@ -166,5 +175,14 @@ export class MainMenu {
     fa.append(fb);
     frag.append(fh, fa);
     list.append(frag);
+    const axeRow = el('div', 'arm-row');
+    const ah = el('div', 'arm-head');
+    const aico = el('div', 'arm-ico');
+    aico.innerHTML = weaponIconSvg('axe');
+    const ameta = el('div', 'arm-meta');
+    ameta.append(el('b', null, 'V · ' + KNIFE.name), el('span', null, 'MELEE HATCHET · DMG ' + KNIFE.damage + ' · EQUIPPED'));
+    ah.append(aico, ameta);
+    axeRow.append(ah);
+    list.append(axeRow);
   }
 }
