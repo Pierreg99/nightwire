@@ -275,7 +275,7 @@ export function makeNightEnv() {
   sky.addColorStop(1, '#05060a');
 
   context.fillStyle = sky;
-  context.fillRect(0, 0, 1024, 512);
+  context.fillRect(0, 0, 2048, 1024);
 
   const blob = (x, y, radius, color) => {
     const gradient = context.createRadialGradient(x, y, 2, x, y, radius);
@@ -323,6 +323,114 @@ function mulberry(seed) {
   };
 }
 
+
+export function makeContainerBump() {
+  const [canvasElement, context] = createCanvas(512);
+  context.fillStyle = '#707070';
+  context.fillRect(0, 0, 512, 512);
+  for (let x = 0; x < 512; x += 24) {
+    const g = context.createLinearGradient(x, 0, x + 24, 0);
+    g.addColorStop(0, '#383838');
+    g.addColorStop(0.25, '#d8d8d8');
+    g.addColorStop(0.65, '#c4c4c4');
+    g.addColorStop(1, '#323232');
+    context.fillStyle = g;
+    context.fillRect(x, 0, 24, 512);
+  }
+  context.fillStyle = '#262626';
+  context.fillRect(0, 0, 512, 18);
+  context.fillRect(0, 494, 512, 18);
+  addNoise(context, 3500, (v) => `rgba(255,255,255,${v * 0.08})`, 512);
+  const t = createTexture(canvasElement, 1);
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
+
+export function makeCrateTex() {
+  const [canvasElement, context] = createCanvas(512);
+  context.fillStyle = '#5c432b';
+  context.fillRect(0, 0, 512, 512);
+  for (let y = 0; y < 512; y += 64) {
+    context.fillStyle = (y / 64) % 2 === 0 ? 'rgba(30,18,8,0.16)' : 'rgba(255,210,160,0.06)';
+    context.fillRect(0, y, 512, 62);
+    context.fillStyle = '#22150a';
+    context.fillRect(0, y + 61, 512, 3);
+  }
+  // Frame & diagonal cargo brace
+  context.strokeStyle = '#3b2716';
+  context.lineWidth = 28;
+  context.strokeRect(16, 16, 480, 480);
+  context.beginPath();
+  context.moveTo(24, 24);
+  context.lineTo(488, 488);
+  context.stroke();
+  // Industrial dock stencil
+  context.fillStyle = 'rgba(235, 224, 195, 0.42)';
+  context.font = 'bold 34px monospace';
+  context.fillText('DUISPORT // 09', 56, 98);
+  addNoise(context, 4500, (v) => `rgba(15,10,5,${v * 0.2})`, 512);
+  return createTexture(canvasElement, 1);
+}
+
+export function makeCrateBump() {
+  const [canvasElement, context] = createCanvas(256);
+  context.fillStyle = '#808080';
+  context.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 32) {
+    context.fillStyle = '#282828';
+    context.fillRect(0, y + 30, 256, 2);
+  }
+  context.strokeStyle = '#dcdcdc';
+  context.lineWidth = 14;
+  context.strokeRect(8, 8, 240, 240);
+  const t = createTexture(canvasElement, 1);
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
+
+export function makeWaterBump() {
+  const [canvasElement, context] = createCanvas(256);
+  context.fillStyle = '#808080';
+  context.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 160; i++) {
+    const x = (i * 47) % 256;
+    const y = (i * 83) % 256;
+    const w = 18 + (i % 26);
+    const g = context.createRadialGradient(x, y, 1, x, y, w);
+    g.addColorStop(0, i % 2 === 0 ? 'rgba(220,220,220,0.32)' : 'rgba(35,35,35,0.32)');
+    g.addColorStop(1, 'rgba(128,128,128,0)');
+    context.fillStyle = g;
+    context.fillRect(x - w, y - w, w * 2, w * 2);
+  }
+  const t = createTexture(canvasElement, 14);
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
+
+export function makeScorchDecal() {
+  const [canvasElement, context] = createCanvas(64);
+  const g = context.createRadialGradient(32, 32, 2, 32, 32, 30);
+  g.addColorStop(0, 'rgba(8, 8, 10, 0.96)');
+  g.addColorStop(0.28, 'rgba(22, 20, 18, 0.85)');
+  g.addColorStop(0.55, 'rgba(55, 50, 44, 0.42)');
+  g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  context.fillStyle = g;
+  context.fillRect(0, 0, 64, 64);
+  // Crisp radial pockmark fracture lines
+  context.strokeStyle = 'rgba(16, 14, 14, 0.65)';
+  context.lineWidth = 1.4;
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + 0.3;
+    context.beginPath();
+    context.moveTo(32 + Math.cos(a) * 5, 32 + Math.sin(a) * 5);
+    context.lineTo(32 + Math.cos(a) * 22, 32 + Math.sin(a) * 22);
+    context.stroke();
+  }
+  const t = new THREE.CanvasTexture(canvasElement);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 export function createTextures() {
   return {
     asphalt: makeAsphalt(),
@@ -331,6 +439,11 @@ export function createTextures() {
     rust: makeMetal('#5a3224'),
     tealMetal: makeMetal('#1e3a40'),
     container: makeContainer(),
+    containerBump: makeContainerBump(),
+    crate: makeCrateTex(),
+    crateBump: makeCrateBump(),
+    waterBump: makeWaterBump(),
+    scorchDecal: makeScorchDecal(),
     platten: makePlatten(),
     brick: makeBrick(),
     puddle: makePuddle(),

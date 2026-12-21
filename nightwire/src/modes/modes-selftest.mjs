@@ -15,6 +15,7 @@ import { Stance } from '../player/Stance.js';
 import { CALIBERS, caliberFor, isTracerRound, bulletDrop, shouldRicochet, ricochetDir } from '../weapons/ballistics.mjs';
 import { WEAPON_SPECS, weaponSpecFor } from '../weapons/weaponSpecs.mjs';
 import { WEAPON_ICONS, WEAPON_ICON_IDS, weaponIconSvg } from '../weapons/weaponIcons.mjs';
+import { GRAPHICS_V25_TIERS, graphicsConfigFor, computeDecalOffset } from '../fx/graphicsV25.mjs';
 import { ENEMY_VISUALS, visualProfileFor } from '../characters/archetypes.mjs';
 import { flinchFor, suppressStep, aimFactor, fireDelayScale, spreadScale, moveScale } from '../characters/reactions.mjs';
 
@@ -412,4 +413,17 @@ ok('v2.4.1 multi-tone full-color weapon SVG icons', () => {
   }
 });
 
-console.log('modes + armory + weapons + contracts + anim + combo + handling + reactions + realism + v2.3 + v2.4.1 color icons self-test ok (' + n + ' groups)');
+ok('v2.5 graphical overhaul tier scaling & decal math', () => {
+  const u = graphicsConfigFor({ id: 'ultra' });
+  const h = graphicsConfigFor({ id: 'high' });
+  const m = graphicsConfigFor({ id: 'mobile' });
+  assert.ok(u.decalPool > h.decalPool && h.decalPool > m.decalPool, 'decalPool scales down from ultra -> high -> mobile');
+  assert.ok(u.bumpScale > m.bumpScale && u.weaponEnvIntensity > m.weaponEnvIntensity, 'bumpScale & weaponEnvIntensity scale with quality');
+  assert.equal(u.muzzleCone, true, 'ultra enables volumetric muzzle cone');
+  assert.equal(m.muzzleCone, false, 'mobile disables volumetric muzzle cone');
+  assert.equal(Object.keys(GRAPHICS_V25_TIERS).length, 4, '4 quality tiers defined');
+  const pos = computeDecalOffset({ x: 1, y: 2, z: 3 }, { x: 0, y: 2, z: 0 }, 0.02);
+  assert.ok(Math.abs(pos.x - 1) < 1e-9 && Math.abs(pos.y - 2.02) < 1e-9 && Math.abs(pos.z - 3) < 1e-9, 'decal offset normalizes and lifts along surface normal');
+});
+
+console.log('modes + armory + weapons + contracts + anim + combo + handling + reactions + realism + v2.3 + v2.4.1 + v2.5 graphics self-test ok (' + n + ' groups)');
